@@ -22,6 +22,15 @@ function createForestTerrain() {
     function sampleHeight(x, z) {
         var land = base + 12 * Math.sin(x / 240) * Math.cos(z / 290)
             + 7 * Math.sin((x + z) / 180) + 5 * Math.sin(z / 100);
+        // A rolling ridge behind the river and smaller hummocks frame the fox's route.
+        // Fade relief into the original waterline and the cottage foundation.
+        const shore=Math.min(smoothstep(72,178,Math.abs(z-riverCenter(x))),smoothstep(1.35,2.1,lakeRatio(x,z)));
+        const yard=smoothstep(118,200,Math.max(Math.abs(x+185),Math.abs(z+210)));
+        const landing=smoothstep(0,85,Math.max(Math.abs(x-bridge.x)-60,Math.abs(z-bridge.z)-150));
+        const ridge=.5+.5*Math.sin((x+.38*z)/175+.8*Math.sin(z/260));
+        const roll=.5+.5*Math.cos((z-.27*x)/115+1.1*Math.sin(x/210));
+        const hummock=Math.sin(x/67+z/95)*Math.cos(z/72);
+        land+=shore*yard*landing*(59*ridge*roll + 19*Math.sin((x-z)/310) + 7*hummock);
         var bank = smoothstep(.78, 1.25, lakeRatio(x, z));
         var lakeLand = (lake.waterY - 18) * (1 - bank) + land * bank;
         var riverBank = smoothstep(25, 68, Math.abs(z - riverCenter(x)));
@@ -95,8 +104,9 @@ function createForest(scene, trees) {
     grassTexture.repeat.set(42, 42);
     grassTexture.anisotropy = 4;
     var soilTexture = loader.load('texture/forest-soil.png');
-    soilTexture.wrapT = THREE.RepeatWrapping;
+    soilTexture.wrapS = soilTexture.wrapT = THREE.RepeatWrapping;
     soilTexture.anisotropy = 4;
+    const litterTexture=createForestLitter();
     terrain.groundWeather = {value: new THREE.Vector2()};
     var grass = new THREE.MeshLambertMaterial({color: 0xe1e8d0, map: grassTexture});
     // Blend the path into the ground material itself. A separate coplanar
@@ -104,18 +114,22 @@ function createForest(scene, trees) {
     grass.onBeforeCompile = function (shader) {
         shader.uniforms.groundWeather = terrain.groundWeather;
         shader.uniforms.forkShape = {value:new THREE.Vector4(fork.start,fork.length,fork.bend,fork.halfWidth)};
+        shader.uniforms.forestLitter = {value:litterTexture};
         shader.uniforms.forestSoil = {value: soilTexture};
-        shader.vertexShader = 'varying float vGroundHeight; varying vec2 vForestGround;\n' + shader.vertexShader.replace(
+        shader.vertexShader = 'varying float vGroundHeight; varying float vGroundSlope; varying vec2 vForestGround;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>',
-            '#include <begin_vertex>\n vForestGround = vec2(position.x, -position.y); vGroundHeight = position.z;'
+            '#include <begin_vertex>\n vForestGround = vec2(position.x, -position.y); vGroundHeight = position.z; vGroundSlope = length(normal.xy);'
         );
-        shader.fragmentShader = 'uniform vec4 forkShape;\nuniform vec2 groundWeather;\nuniform sampler2D forestSoil;\nvarying float vGroundHeight; varying vec2 vForestGround;\n' + shader.fragmentShader.replace(
+        shader.fragmentShader = 'uniform vec4 forkShape;\nuniform vec2 groundWeather;\nuniform sampler2D forestLitter; uniform sampler2D forestSoil;\nvarying float vGroundHeight; varying float vGroundSlope; varying vec2 vForestGround;\n' + shader.fragmentShader.replace(
             '#include <map_fragment>',
             [
                 '#include <map_fragment>',
                 'float trailCenter = 34.0 * sin(vForestGround.y / 330.0) + 10.0 * sin(vForestGround.y / 105.0);',
                 'float trailHalfWidth = 58.0 + 9.0 * sin(vForestGround.y / 170.0) + 5.0 * sin(vForestGround.y / 73.0);',
-                'float trailDistance = abs(vForestGround.x - trailCenter) / trailHalfWidth;',
+                'vec2 p=vForestGround;',
+                'float patch=.5+.24*sin(.019*p.x+.016*p.y+sin(.032*p.y))+.18*cos(.036*p.y-.012*p.x)+.08*sin(.09*p.x+.06*p.y);',
+                'float edgeNoise=sin(.095*p.y+sin(.13*p.x))*2.2+sin(.033*p.y)*3.8;',
+                'float trailDistance = (abs(vForestGround.x - trailCenter)+edgeNoise) / trailHalfWidth;',
                 'float trailBlend = 1.0 - smoothstep(0.44, 1.0, trailDistance);',
                 'float forkT = clamp((forkShape.x-vForestGround.y)/forkShape.y,0.,1.);',
                 'float forkX = trailCenter-forkShape.z*sin(forkT*3.14159265);',
@@ -125,7 +139,15 @@ function createForest(scene, trees) {
                 'trailBlend = max(trailBlend,footpath);',
                 'vec2 trailUV = vec2(0.5 + 0.5*across, (vForestGround.y + 3200.0) / 150.0);',
                 'vec4 soilTexel = mapTexelToLinear(texture2D(forestSoil, trailUV));',
-                'diffuseColor.rgb = mix(diffuseColor.rgb, soilTexel.rgb * vec3(0.906, 0.847, 0.741), trailBlend);',
+                'float grassValue=dot(diffuseColor.rgb,vec3(.28,.55,.17));',
+                'vec3 moss=grassValue*mix(vec3(.77,.98,.69),vec3(.99,.93,.69),patch)+vec3(.015,.023,.019);',
+                'vec3 duff=mapTexelToLinear(texture2D(forestSoil,mat2(.76,.65,-.65,.76)*p/108.)).rgb;',
+                'float dry=smoothstep(.43,.88,patch+.52*vGroundSlope+.0018*vGroundHeight);',
+                'vec3 floorColor=mix(moss,duff*vec3(.83,.83,.73),dry*.78);',
+                'vec3 pathColor=mix(soilTexel.rgb,vec3(dot(soilTexel.rgb,vec3(.3,.55,.15))),.22)*vec3(.97,.90,.80);',
+                'diffuseColor.rgb=mix(floorColor,pathColor,trailBlend);',
+                'vec4 litter=texture2D(forestLitter,p/119.);',
+                'diffuseColor.rgb=mix(diffuseColor.rgb,litter.rgb,litter.a*(.38+.48*dry)*(1.-.75*trailBlend));',
                 'diffuseColor.rgb *= mix(vec3(1.),vec3(.69,.75,.78),groundWeather.x);',
                 'float cover = .78 + .13*sin(vForestGround.x*.046 + sin(vForestGround.y*.053)) + .09*cos(vForestGround.y*.11);',
                 'vec3 snow = vec3(.83,.88,.90) * (.78 + .22 * soilTexel.g);',
