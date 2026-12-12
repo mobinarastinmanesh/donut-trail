@@ -22,9 +22,11 @@
     function loadFailed(name){
         el('loading').innerHTML='<p>The '+name+' could not load.</p><a class="action" href="project.html">Try again</a>';
     }
+    terrain.habitatVisibility = createHabitatVisibility();
+    const stones=createForestStones(scene,terrain,trees);
     let kit, fox;
     const kitReady=new Promise(resolve=>{
-        kit=createFoxKit(scene,terrain,resolve);
+        kit=createFoxKit(scene,terrain,stones.hideouts,resolve);
     });
     const foxReady=new Promise(resolve=>{
         fox=createPlayerFox(()=>resolve(true),()=>resolve(false));
@@ -132,9 +134,7 @@
         releaseControls();
         announce('Back on the bank · One life lost',1800);
     }
-    terrain.habitatVisibility = createHabitatVisibility();
     const updateFish = createForestFish(scene,terrain);
-    const stones=createForestStones(scene,terrain,trees);
     plantForestFlowers(scene,terrain,trees,stones);
     const updateBirds=createForestBirds(scene,terrain,stones,trees);
     const updateDeer=createForestDeer(scene,terrain,trees,stones);
@@ -311,6 +311,10 @@
             if(!finished && wolfEvent!=='caught'){
                 if(!wasFollowing && kit.following)announce('Together again! Head back across the bridge.',2600);
                 else if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);
+            }
+            if(!kit.following && fox.position.z<terrain.bridge.z-terrain.bridge.halfLength){
+                const hint=kit.position.x<terrain.pathCenter(kit.position.z)?'Search left of the trail':'Search right of the trail';
+                if(el('objective').textContent!==hint)el('objective').textContent=hint;
             }
             if(!finished && kit.following){
                 const atHome=terrain.atCottage(fox.position);

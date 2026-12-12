@@ -11,7 +11,7 @@ function createForestBirds(scene, terrain, stones, trees) {
     const loader = new THREE.GLTFLoader();
     const species = ['orange','cartoon','yinwu','big'];
     const territories = {orange:[], cartoon:[], yinwu:[], big:[]};
-    forestHabitats(terrain.size, 5, 19531, (x,z,random) => {
+    forestHabitats(terrain.size, trees, 6, 19531, (x,z,random) => {
         const model = species[Math.floor(random()*species.length)];
         const size = .85+random()*.29;
         if (model === 'big' || model === 'yinwu') {

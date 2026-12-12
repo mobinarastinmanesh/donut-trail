@@ -9,7 +9,7 @@ function createForestDeer(scene, terrain, trees, stones) {
         {x:625,z:-1380, width:32, depth:49, speed:15, size:1}
     ];
 
-    forestHabitats(terrain.size, 7, 7433, (x,z,random) => {
+    forestHabitats(terrain.size, trees, 8, 7433, (x,z,random) => {
         clearings.push({x,z, width:28+random()*32, depth:35+random()*36,
             speed:11+random()*6, size:.86+random()*.23});
     });

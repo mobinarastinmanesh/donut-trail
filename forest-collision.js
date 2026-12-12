@@ -61,5 +61,9 @@ function createForestCollision() {
         }
         return {tree,cone,moved:Math.hypot(pos.x-startX,pos.z-startZ)>.001};
     }
-    return {circle,box,move,overlapsFox};
+    function clearGround(x,z,margin){
+        return solids.every(s=>Math.hypot(Math.max(0,Math.abs(x-s.x)-s.halfX),
+            Math.max(0,Math.abs(z-s.z)-s.halfZ))>s.radius+margin);
+    }
+    return {circle,box,move,overlapsFox,clearGround};
 }

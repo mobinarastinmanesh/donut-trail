@@ -40,46 +40,50 @@ function plantForestFlowers(scene,terrain,trees,stones) {
             Math.abs(x-terrain.pathCenter(z))>50+radius &&
             trees.children.every(t=>Math.hypot(x-t.position.x,z-t.position.z)>radius+11*t.scale.x);
     }
-    function findPatch(index) {
-        // Keep a sequence along the playable trail, then distribute clearings through the wider map.
-        for(let attempt=0;;attempt++) {
-            const a=(index+attempt*.41)*goldenAngle;
-            const z=index<26 ? -50-index*94+attempt*13 : 2930*Math.sin(a*.83);
-            const x=index<26 ? terrain.pathCenter(z)+(index%2?-1:1)*(88+attempt*17) : 3050*Math.sin(a);
-            if(safe(x,z,27))return {x,z};
+    const sites=[];
+    forestHabitats(terrain.size,trees,15,9239,(x,z,random)=>{
+        const phase=random()*Math.PI*2;
+        for(let attempt=0;attempt<48;attempt++){
+            const angle=phase+attempt*goldenAngle, distance=24*Math.sqrt(attempt);
+            const px=x+Math.cos(angle)*distance, pz=z+Math.sin(angle)*distance;
+            if(Math.max(Math.abs(px),Math.abs(pz))>terrain.size/2-60 || !safe(px,pz,27))continue;
+            if(stones.hideouts.some(site=>Math.hypot(site.x-px,site.z-pz)<48))continue;
+            sites.push({x:px,z:pz});
+            break;
         }
-    }
+    });
     async function plantFamily(family,familyIndex) {
         const path='model/flowers/'+family;
         const [records,buffer]=await Promise.all([read(path+'.json','json'),read(path+'.deflate','binary')]);
         const bush=family==='shrub_azalea';
-        let patch;
-        records.forEach(([name,offset,count,indexCount,unitHeight,unitRadius],i)=>{
-            const slot=i%4;
-            if(!slot) {
-                const center=findPatch(Math.floor(i/4)*4+familyIndex);
-                patch=new THREE.Group();
-                patch.name='flower-patch';
-                patch.position.set(center.x,0,center.z);
-                scene.add(patch);
-                terrain.habitatVisibility.add(patch,750);
+        const geometries=records.map(([,offset,count,indexCount])=>unpack(buffer,offset,count,indexCount));
+        let next=0;
+        for(let siteIndex=familyIndex;siteIndex<sites.length;siteIndex+=families.length){
+            const center=sites[siteIndex], patch=new THREE.Group();
+            patch.name='flower-patch';
+            patch.position.set(center.x,0,center.z);
+            scene.add(patch);
+            terrain.habitatVisibility.add(patch,750);
+            for(let slot=0;slot<4;slot++){
+                const i=next++ % records.length;
+                const [name,,,,unitHeight,unitRadius]=records[i];
+                const geometry=geometries[i];
+                const scale=(bush?11+i%5:5+i%4)/unitHeight;
+                // Each variety gets a distinct planting site, with a second stem for small flowers.
+                for(let stem=0;stem<(bush?1:2);stem++) {
+                    const angle=slot*Math.PI/2+stem*.48+i*.13;
+                    const radius=bush?18:8+stem*6;
+                    const x=patch.position.x+radius*Math.cos(angle),z=patch.position.z+radius*Math.sin(angle);
+                    const plant=new THREE.Mesh(geometry,material);
+                    plant.name=name;
+                    plant.position.set(x-patch.position.x,terrain.heightAt(x,z),z-patch.position.z);
+                    plant.scale.setScalar(scale);
+                    plant.rotation.y=i*goldenAngle+stem;
+                    patch.add(plant);
+                    if(bush)terrain.collision.circle(x,z,scale*unitRadius,'shrub');
+                }
             }
-            const geometry=unpack(buffer,offset,count,indexCount);
-            const scale=(bush?11+i%5:5+i%4)/unitHeight;
-            // Each variety gets a distinct planting site, with a second stem for small flowers.
-            for(let stem=0;stem<(bush?1:2);stem++) {
-                const angle=slot*Math.PI/2+stem*.48+i*.13;
-                const radius=bush?18:8+stem*6;
-                const x=patch.position.x+radius*Math.cos(angle),z=patch.position.z+radius*Math.sin(angle);
-                const plant=new THREE.Mesh(geometry,material);
-                plant.name=name;
-                plant.position.set(x-patch.position.x,terrain.heightAt(x,z),z-patch.position.z);
-                plant.scale.setScalar(scale);
-                plant.rotation.y=i*goldenAngle+stem;
-                patch.add(plant);
-                if(bush)terrain.collision.circle(x,z,scale*unitRadius,'shrub');
-            }
-        });
+        }
     }
     families.forEach((family,i)=>plantFamily(family,i).catch(error=>console.error('Could not plant '+family,error)));
 }

@@ -1,8 +1,26 @@
-function createFoxKit(scene, terrain, onLoad) {
+function chooseCubHideout(sites) {
+    // Draw without replacement across replays in this tab, including the boundary between bags.
+    let used=[];
+    try { used=JSON.parse(sessionStorage.getItem('laki.trail.cubSites')) || []; } catch(e) {}
+    if(!Array.isArray(used))used=[];
+    let choices=sites.filter(site=>!used.includes(site.x));
+    if(!choices.length){
+        choices=sites.filter(site=>site.x!==used[used.length-1]);
+        used=[];
+    }
+    if(!choices.length)choices=sites;
+    const site=choices[Math.floor(Math.random()*choices.length)];
+    try { sessionStorage.setItem('laki.trail.cubSites',JSON.stringify([...used,site.x])); } catch(e) {}
+    return site;
+}
+
+function createFoxKit(scene, terrain, hideouts, onLoad) {
     const cub = new THREE.Group();
     cub.name = 'fox-kit';
     const farBank = terrain.bridge.z - terrain.bridge.halfLength;
-    const meadowX = terrain.bridge.x + 14, meadowZ = farBank - 124;
+    const site=chooseCubHideout(hideouts);
+    const meadowX=site.x, meadowZ=site.z;
+    cub.visible=false;
     cub.position.set(meadowX, terrain.walkingHeight(meadowX, meadowZ), meadowZ);
     scene.add(cub);
     const actions = {};
@@ -23,7 +41,7 @@ function createFoxKit(scene, terrain, onLoad) {
         onLoad(false);
     });
 
-    const destination = new THREE.Vector2(meadowX - 8, meadowZ + 15);
+    const destination = new THREE.Vector2(meadowX - 3, meadowZ + 3);
     const trail = [];
     const spacing = 38;
     let wait = 0, remaining = 0;
@@ -40,7 +58,7 @@ function createFoxKit(scene, terrain, onLoad) {
         const dx = destination.x - cub.position.x, dz = destination.y - cub.position.z;
         const distance = Math.hypot(dx, dz);
         if (distance < 1) {
-            destination.set(meadowX - 17 + 34 * Math.random(), meadowZ - 18 + 35 * Math.random());
+            destination.set(meadowX - 5 + 10 * Math.random(), meadowZ - 5 + 10 * Math.random());
             wait = .6 + Math.random() * 1.3;
             return 0;
         }
@@ -102,14 +120,17 @@ function createFoxKit(scene, terrain, onLoad) {
         const wasFrightened = frightened;
         const wolfDistance = Math.hypot(wolfPosition.x - cub.position.x, wolfPosition.z - cub.position.z);
         frightened = wolfDistance < (wasFrightened ? 245 : 170);
-        const motherInMeadow = mother.position.z < farBank &&
-            Math.hypot(mother.position.x - cub.position.x, mother.position.z - cub.position.z) < 225;
-        const found = !following && (canSee(mother) || (frightened && motherInMeadow));
-        if (found) {
-            following = true;
-            const point = behind(mother);
-            if (!frightened && !terrain.isInWater(point.x, point.y) && !terrain.nearHouse(point.x, point.y, 0)) append(point.x, point.y);
+        if(!following){
+            const dx=mother.position.x-cub.position.x, dz=mother.position.z-cub.position.z;
+            const distance=Math.hypot(dx,dz);
+            const t=THREE.Math.clamp(((site.rockX-cub.position.x)*dx+(site.rockZ-cub.position.z)*dz)/
+                Math.max(1,distance*distance),0,1);
+            const screened=Math.hypot(cub.position.x+t*dx-site.rockX,cub.position.z+t*dz-site.rockZ)<24;
+            cub.visible=mother.position.z<farBank && distance<140 && !screened;
         }
+        const found=!following && cub.visible && (canSee(mother) || (frightened &&
+            Math.hypot(cub.position.x-mother.position.x,cub.position.z-mother.position.z)<86));
+        if(found)following=true;
         let step = 0;
         if (following) step = follow(mother, dt);
         else if (!frightened) step = wander(dt);

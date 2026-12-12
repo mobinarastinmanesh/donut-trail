@@ -1,5 +1,5 @@
 // Fixed world-space sites. Each population has its own repeatable jitter pattern.
-function forestHabitats(size, divisions, seed, visit) {
+function forestHabitats(size, trees, divisions, seed, visit) {
     const cell = size / divisions;
     function random() {
         seed = (seed * 16807) % 2147483647;
@@ -9,7 +9,20 @@ function forestHabitats(size, divisions, seed, visit) {
         for (let col = 0; col < divisions; col++) {
             const x = (col + .2 + .6*random())*cell - size/2;
             const z = (row + .2 + .6*random())*cell - size/2;
-            visit(x, z, random);
+            // Keep each population spread over the map, favouring the woods inside each cell.
+            let anchor=null, best=(cell*.45)**2;
+            for(const tree of trees.children){
+                const p=tree.position;
+                if(Math.floor((p.x+size/2)/cell)!==col || Math.floor((p.z+size/2)/cell)!==row)continue;
+                const distance=(x-p.x)**2+(z-p.z)**2;
+                if(distance<best){best=distance;anchor=p;}
+            }
+            if(!anchor){visit(x,z,random);continue;}
+            const angle=random()*2*Math.PI, gap=65+55*random();
+            const inset=cell*.12;
+            const left=col*cell-size/2, bottom=row*cell-size/2;
+            visit(THREE.Math.clamp(anchor.x+gap*Math.cos(angle),left+inset,left+cell-inset),
+                THREE.Math.clamp(anchor.z+gap*Math.sin(angle),bottom+inset,bottom+cell-inset),random);
         }
     }
 }
