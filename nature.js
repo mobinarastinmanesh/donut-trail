@@ -22,6 +22,7 @@ function loadNaturePack(basePath, groundWeather) {
                 '#include <color_fragment>\n float bough = smoothstep(.18,.79,upward) * smoothstep(-.02,.08,diffuseColor.g-diffuseColor.r);\n diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.83,.85),bough * groundWeather.y * .83);'
             );
         };
+        const treeMaterial=woodlandTreeMaterial(groundWeather);
         return files[0].map(function (item) {
             var geometry = new THREE.BufferGeometry();
             ['POSITION', 'NORMAL', 'COLOR_0'].forEach(function (name) {
@@ -33,7 +34,9 @@ function loadNaturePack(basePath, groundWeather) {
             geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(buffer, indices.offset, indices.count), 1));
             geometry.computeBoundingBox();
             geometry.computeBoundingSphere();
-            return {name: item.name, geometry: geometry, material: material};
+            const isTree=item.name.includes('tree_');
+            if(isTree) finishForestTree(geometry,item.name);
+            return {name:item.name,geometry,material:isTree?treeMaterial:material};
         });
     });
 }

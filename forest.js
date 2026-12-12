@@ -283,12 +283,12 @@ function createForest(scene, trees) {
 
         trees.children.forEach(function (tree) {
             var choices = tree.userData.isPine ? spruces : oaks;
-            if (forestTrees.length && (!tree.userData.isPine || tree.position.lengthSq() < 700 * 700)) {
+            if (forestTrees.length && !tree.userData.isPine && Math.abs(Math.sin(tree.position.x))>.68) {
                 choices = forestTrees;
             }
             var asset = choices[Math.floor(random() * choices.length)];
             var visual = new THREE.Mesh(asset.geometry, asset.material);
-            visual.castShadow = true;
+            visual.castShadow = visual.receiveShadow = true;
             var bounds = asset.geometry.boundingBox;
             var modelScale = 90 / (bounds.max.y - bounds.min.y);
             visual.scale.set(modelScale, modelScale, modelScale);
