@@ -56,6 +56,14 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
     const destination = new THREE.Vector2(meadowX - 3, meadowZ + 3);
     const trail = [];
     const spacing = 38;
+    // Keep the recorded route on the mother's footsteps, independent of the cub's side offset.
+    const routePosition = new THREE.Vector2(meadowX, meadowZ);
+    const offset = new THREE.Vector2();
+    let flank = 1;
+
+    function clearFlank(x,z) {
+        return !terrain.isInWater(x,z) && terrain.collision.clearGround(x,z,5);
+    }
     let wait = 0, remaining = 0;
 
     function turn(dx, dz, dt) {
@@ -102,13 +110,26 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
     function follow(mother, dt) {
         // Keep a distance along the route, including turns, instead of cutting across the river.
         const atCottage = terrain.atCottage(mother.position);
+        const startX = cub.position.x, startZ = cub.position.z;
+        cub.position.x = routePosition.x;
+        cub.position.z = routePosition.y;
+        const rightX = Math.cos(mother.rotation.y), rightZ = -Math.sin(mother.rotation.y);
+        let width = 0;
+        if (frightened) {
+            for (const side of [flank,-flank]) {
+                for (const gap of [26,19,14]) {
+                    const x = mother.position.x + side*gap*rightX, z = mother.position.z + side*gap*rightZ;
+                    if ((!atCottage || terrain.atCottage({x,z})) && clearFlank(x,z)) { width = gap; flank = side; break; }
+                }
+                if (width) break;
+            }
+        }
         append(mother.position.x, mother.position.z, atCottage ? .0001 : 1);
-        const followDistance = atCottage ? 0 : frightened ? 22 : spacing;
+        const followDistance = atCottage ? 0 : width ? 3 : spacing;
         const excess = Math.max(0, remaining - followDistance);
         const speed = frightened ? 260 : Math.min(230, 64 + 3 * excess);
         const distance = Math.min(excess, dt * speed);
         let budget = distance;
-        const startX = cub.position.x, startZ = cub.position.z;
         while (budget > .0001 && trail.length) {
             const point = trail[0], dx = point.x - cub.position.x, dz = point.y - cub.position.z;
             const segment = Math.hypot(dx, dz);
@@ -124,14 +145,35 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
             }
         }
         remaining -= distance - budget;
-        if (distance > .01) turn(cub.position.x - startX, cub.position.z - startZ, dt);
-        return distance;
+        routePosition.set(cub.position.x,cub.position.z);
+        // When the chase ends at a standstill, let the mother pull ahead before merging behind her.
+        const holdSide = !frightened && !atCottage && remaining < spacing-1;
+        const targetX = holdSide ? offset.x : width*flank*rightX;
+        const targetZ = holdSide ? offset.y : width*flank*rightZ;
+        const blend = 1-Math.exp(-11*dt);
+        offset.x += (targetX-offset.x)*blend;
+        offset.y += (targetZ-offset.y)*blend;
+        // Limit the offset to the clear strip alongside the route, including bridge rails.
+        const lateral = offset.length();
+        for (let d=4; lateral>.05 && d<lateral+4; d+=4) {
+            const t=Math.min(1,d/lateral);
+            if (!clearFlank(cub.position.x+t*offset.x,cub.position.z+t*offset.y)) {
+                offset.multiplyScalar((d-4)/lateral);
+                break;
+            }
+        }
+        cub.position.x += offset.x;
+        cub.position.z += offset.y;
+        const dx=cub.position.x-startX, dz=cub.position.z-startZ;
+        const moved=Math.hypot(dx,dz);
+        if (moved>.01) turn(dx,dz,dt);
+        return moved;
     }
-    function update(dt, mother, wolfPosition, wolfAlert) {
+    function update(dt, mother, wolfPosition, wolfAlert, wolfChasing) {
         if (!mixer || dt <= 0) return;
         const wasFrightened = frightened;
         const wolfDistance = Math.hypot(wolfPosition.x - cub.position.x, wolfPosition.z - cub.position.z);
-        frightened = wolfDistance < (wasFrightened ? 245 : 170);
+        frightened = wolfChasing || wolfDistance < (wasFrightened ? 245 : 170);
         if(!following){
             const dx=mother.position.x-cub.position.x, dz=mother.position.z-cub.position.z;
             const distance=Math.hypot(dx,dz);
@@ -142,7 +184,15 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
         }
         const found=!following && cub.visible && (canSee(mother) || (frightened &&
             Math.hypot(cub.position.x-mother.position.x,cub.position.z-mother.position.z)<86));
-        if(found)following=true;
+        if(found) {
+            following=true;
+            routePosition.set(cub.position.x,cub.position.z);
+        }
+        if(frightened && (found || !wasFrightened)) {
+            const side=(cub.position.x-mother.position.x)*Math.cos(mother.rotation.y)-
+                (cub.position.z-mother.position.z)*Math.sin(mother.rotation.y);
+            flank=side<0?-1:1;
+        }
         let step = 0;
         if (following) step = follow(mother, dt);
         else if (!frightened) step = wander(dt);
@@ -181,6 +231,8 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
         remaining = 0;
         const point = behind(mother);
         cub.position.set(point.x, terrain.walkingHeight(point.x, point.y), point.y);
+        routePosition.copy(point);
+        offset.set(0,0);
         cub.rotation.y = mother.rotation.y + Math.PI;
         append(mother.position.x, mother.position.z);
     }

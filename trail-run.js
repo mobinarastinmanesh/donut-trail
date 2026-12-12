@@ -310,7 +310,7 @@
             if(terrain.isInWater(fox.position.x,fox.position.z)){fallInWater();return;}
             const wolfEvent=wolf.update(dt,fox.position);
             const wasFollowing=kit.following;
-            const kitEvent=kit.update(dt,fox,wolf.model.position,wolf.alerting || wolf.chasing);
+            const kitEvent=kit.update(dt,fox,wolf.model.position,wolf.alerting || wolf.chasing,wolf.chasing);
             if(wolfEvent){
                 chaseAlert.hidden=wolfEvent!=='spotted';
                 if(wolfEvent==='escaped')announce('You lost the wolf!',1500);
