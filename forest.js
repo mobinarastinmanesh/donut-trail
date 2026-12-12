@@ -113,6 +113,7 @@ function createForest(scene, trees) {
     // trail mesh competes with the grass in the depth buffer and flickers.
     grass.onBeforeCompile = function (shader) {
         shader.uniforms.groundWeather = terrain.groundWeather;
+        shader.uniforms.bridgePath={value:new THREE.Vector3(terrain.bridge.x,terrain.bridge.z,terrain.bridge.halfLength)};
         shader.uniforms.forkShape = {value:new THREE.Vector4(fork.start,fork.length,fork.bend,fork.halfWidth)};
         shader.uniforms.forestLitter = {value:litterTexture};
         shader.uniforms.forestSoil = {value: soilTexture};
@@ -120,11 +121,13 @@ function createForest(scene, trees) {
             '#include <begin_vertex>',
             '#include <begin_vertex>\n vForestGround = vec2(position.x, -position.y); vGroundHeight = position.z; vGroundSlope = length(normal.xy);'
         );
-        shader.fragmentShader = 'uniform vec4 forkShape;\nuniform vec2 groundWeather;\nuniform sampler2D forestLitter; uniform sampler2D forestSoil;\nvarying float vGroundHeight; varying float vGroundSlope; varying vec2 vForestGround;\n' + shader.fragmentShader.replace(
+        shader.fragmentShader = 'uniform vec3 bridgePath; uniform vec4 forkShape;\nuniform vec2 groundWeather;\nuniform sampler2D forestLitter; uniform sampler2D forestSoil;\nvarying float vGroundHeight; varying float vGroundSlope; varying vec2 vForestGround;\n' + shader.fragmentShader.replace(
             '#include <map_fragment>',
             [
                 '#include <map_fragment>',
                 'float trailCenter = 34.0 * sin(vForestGround.y / 330.0) + 10.0 * sin(vForestGround.y / 105.0);',
+                'float bendToBridge=smoothstep(bridgePath.z+20.,bridgePath.z+170.,abs(vForestGround.y-bridgePath.y));',
+                'trailCenter=mix(bridgePath.x,trailCenter,bendToBridge);',
                 'float trailHalfWidth = 58.0 + 9.0 * sin(vForestGround.y / 170.0) + 5.0 * sin(vForestGround.y / 73.0);',
                 'vec2 p=vForestGround;',
                 'float patch=.5+.24*sin(.019*p.x+.016*p.y+sin(.032*p.y))+.18*cos(.036*p.y-.012*p.x)+.08*sin(.09*p.x+.06*p.y);',
@@ -225,7 +228,9 @@ function createForest(scene, trees) {
     scene.add(water);
 
     function pathCenter(z) {
-        return 34 * Math.sin(z / 330) + 10 * Math.sin(z / 105);
+        const b=terrain.bridge;
+        const t=THREE.Math.smoothstep(Math.abs(z-b.z),b.halfLength+20,b.halfLength+170);
+        return THREE.Math.lerp(b.x,34*Math.sin(z/330)+10*Math.sin(z/105),t);
     }
     terrain.pathCenter = pathCenter;
     function pathHalfWidth(z) {

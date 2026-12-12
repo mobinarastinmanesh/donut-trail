@@ -32,44 +32,33 @@
     const foxReady=new Promise(resolve=>{
         fox=createPlayerFox(()=>resolve(true),()=>resolve(false));
     });
-    Promise.all([foxReady,kitReady,terrain.cottageReady]).then(([adult,cub,cottage])=>{
-        if(!adult||!cub||!cottage){loadFailed(!adult?'fox':!cub?'cub':'cottage');return;}
-        clock.getDelta();
-        roundReady=true;
-        el('loading').hidden=true;
-        unlockAudio();
-    });
     fox.position.set(10,terrain.heightAt(10,0),0); fox.scale.setScalar(30); scene.add(fox);
     const wolf=createForestWolf(scene,terrain);
     const staminaMeter=el('stamina'), chaseAlert=el('chase');
     let stamina=4;
 
-    // Low facets, a baked underside and a separate icing cap give the pickups a readable silhouette.
-    const dough = new THREE.TorusBufferGeometry(5.1,2.4,8,18);
-    const ringColors=[0xf3a397,0xf5c775,0xa9d9c6];
     const pickups=[];
-    function pastry(style) {
-        const geometry=new THREE.Geometry();
-        const base=new THREE.Geometry().fromBufferGeometry(dough);
-        base.faces.forEach(f=>f.color.setHex(0xc68449)); geometry.merge(base);
-        const glaze=base.clone();glaze.faces.forEach(f=>f.color.setHex(ringColors[style]));
-        const cap=new THREE.Matrix4().makeScale(.98,.98,.69); cap.setPosition(new THREE.Vector3(0,0,1.35)); geometry.merge(glaze,cap);
-        const crumb=new THREE.BoxGeometry(1.05,.36,.33), transform=new THREE.Object3D();
-        for(let i=0;i<16;i++){
-            const angle=i*2.39996, radius=5+.7*Math.sin(i*7);
-            crumb.faces.forEach(f=>f.color.setHex(i%2?0xffead1:0x805642));
-            transform.rotation.z=angle*3; transform.position.set(radius*Math.cos(angle),radius*Math.sin(angle),3);
-            transform.updateMatrix(); geometry.merge(crumb,transform.matrix);
-        }
-        return new THREE.BufferGeometry().fromGeometry(geometry);
-    }
-    const styles=ringColors.map((_,i)=>pastry(i));
-    const icing=new THREE.MeshLambertMaterial({vertexColors:THREE.FaceColors});
+    const models=['glazed','sprinkles','frosted','cereal','chocolate','classic'];
+    const donutLoader=new THREE.GLTFLoader();
+    const donutModels=models.map(name=>new Promise((resolve,reject)=>{
+        donutLoader.load('model/donuts/'+name+'.glb',asset=>resolve(asset.scene),undefined,reject);
+    }));
+    const donutsReady=Promise.all(donutModels).then(()=>true,error=>{
+        console.error('Could not load a donut:',error);
+        return false;
+    });
+    Promise.all([foxReady,kitReady,terrain.cottageReady,donutsReady]).then(([adult,cub,cottage,donuts])=>{
+        if(!adult||!cub||!cottage||!donuts){loadFailed(!adult?'fox':!cub?'cub':!cottage?'cottage':'donuts');return;}
+        clock.getDelta();
+        roundReady=true;
+        el('loading').hidden=true;
+        unlockAudio();
+    });
     function plantDonut(x,z,i,value=1) {
-        const mesh=new THREE.Mesh(styles[i%styles.length],icing);
+        const mesh=new THREE.Group();
+        donutModels[i%models.length].then(model=>mesh.add(model.clone()),()=>{});
         mesh.userData.value=value;
         if(value===3){
-            mesh.material=new THREE.MeshLambertMaterial({color:0xffae33,emissive:0x693400,flatShading:true});
             mesh.scale.setScalar(1.48);
             const halo=new THREE.Mesh(new THREE.TorusBufferGeometry(9,.3,5,6),
                 new THREE.MeshBasicMaterial({color:0xffdf84}));
@@ -81,13 +70,13 @@
     }
     plantDonut(10,-70,0);
     plantDonut(-24,-182,1);
-    [-65,65].forEach((offset,i)=>plantDonut(terrain.bridge.x,terrain.bridge.z+offset,i));
+    [-65,65].forEach((offset,i)=>plantDonut(terrain.bridge.x,terrain.bridge.z+offset,i+2));
     // Offsets keep the pickups inside the clearing that the forest reserves for the trail.
     const farBankRoute=[
         [-560,-35],[terrain.fork.middle,0,3],[-980,-56],[-1200,43],[-1460,-52],
         [-1710,49],[-1940,-46],[-2170,48],[-2370,-54],[-2550,38],[-2730,-32]
     ];
-    farBankRoute.forEach(([z,offset,value],i)=>plantDonut(terrain.pathCenter(z)+offset,z,i,value));
+    farBankRoute.forEach(([z,offset,value],i)=>plantDonut(terrain.pathCenter(z)+offset,z,i+4,value));
 
     function pineconeGeometry(){
         const cone=new THREE.Geometry();
@@ -109,9 +98,10 @@
         return new THREE.BufferGeometry().fromGeometry(cone);
     }
     const coneShape=pineconeGeometry();
+    const coneMaterial=new THREE.MeshLambertMaterial({vertexColors:THREE.FaceColors});
     const rollingCones=[{z:-1120,phase:.4,speed:1.55},{z:-1940,phase:2.5,speed:1.95}];
     for(const cone of rollingCones){
-        cone.mesh=new THREE.Mesh(coneShape,icing);
+        cone.mesh=new THREE.Mesh(coneShape,coneMaterial);
         cone.footprint=terrain.collision.circle(0,cone.z,13,'cone');
         scene.add(cone.mesh);
     }
@@ -305,7 +295,7 @@
             const motion=terrain.collision.move(fox,turn,-run*dt*100-boost*80);
             fox.position.x=THREE.Math.clamp(fox.position.x,-3450,3450);
             fox.position.z=THREE.Math.clamp(fox.position.z,-3450,3450);
-            fox.position.y=terrain.walkingHeight(fox.position.x,fox.position.z);
+            groundPlayerFox(fox,terrain);
             animatePlayerFox(fox,dt,motion.moved,run<0,boost>0);
             if(terrain.isInWater(fox.position.x,fox.position.z)){fallInWater();return;}
             const wolfEvent=wolf.update(dt,fox.position);
