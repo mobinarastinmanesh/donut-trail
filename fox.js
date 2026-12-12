@@ -9,6 +9,7 @@ function createPlayerFox(onReady, onError) {
         model.traverse(mesh => {
             if (!mesh.isMesh) return;
             mesh.castShadow = true;
+            sampleFoxFur(mesh.material.map);
             mesh.material.map.encoding = THREE.LinearEncoding;
             mesh.material.map.needsUpdate = true;
         });

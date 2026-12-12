@@ -17,11 +17,11 @@
     background: linear-gradient(270deg, #082923d9, #08292399 30%, transparent 62%),
                 url("texture/forest-home.jpg") left center / cover no-repeat;
 }
-.trailhead { width: min(100%, 32rem); min-width: 0; }
+.trailhead { justify-self: end; width: min(100%, 32rem); min-width: 0; }
 .home-series { color: #f0bf79; margin: 0; font-weight: bold; }
 .home h1 {
-    font-family: "Geeza Pro", Tahoma, sans-serif;
-    font-size: clamp(4rem, 6.4vw, 6.75rem);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(3.6rem, 6.4vw, 6rem);
     line-height: 1.24;
     white-space: nowrap;
     margin: 0;
@@ -59,7 +59,7 @@
         background-image: linear-gradient(0deg, #0c302b, transparent 26%), url("texture/forest-home.jpg");
         background-position: left 60%;
     }
-    .trailhead { padding: 0 1.5rem; margin: -.5rem auto 0; }
+    .trailhead { justify-self: center; padding: 0 1.5rem; margin: -.5rem auto 0; }
     .home h1 { font-size: clamp(2.8rem, 12vw, 4.25rem); }
     .home-play { display: flex; width: 100%; }
     .home-info summary { min-height: 44px; }

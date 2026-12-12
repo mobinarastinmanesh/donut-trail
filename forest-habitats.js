@@ -58,6 +58,7 @@ function createHabitatVisibility() {
             const detail = model.children[0];
             if (!distantMeshes.has(detail.geometry)) {
                 const material = detail.material.clone();
+                material.onBeforeCompile=detail.material.onBeforeCompile;
                 material.morphTargets = material.morphNormals = false;
                 distantMeshes.set(detail.geometry,new THREE.Mesh(distantHabitatGeometry(detail.geometry),material));
             }

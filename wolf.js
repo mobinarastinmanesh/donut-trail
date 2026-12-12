@@ -10,6 +10,7 @@ function createForestWolf(scene, terrain) {
             if(!part.isMesh)return;
             part.castShadow=true;
             // Match the forest renderer's legacy output transform for painted coat colors.
+            applyWoodlandCoat(part,true);
             part.material.map.encoding=THREE.LinearEncoding;
             part.material.map.needsUpdate=true;
         });

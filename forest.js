@@ -396,19 +396,6 @@ function createForest(scene, trees) {
         });
     }
 
-    // Small wildflower clusters are merged to avoid a draw call per blossom.
-    var flowers = new THREE.Geometry();
-    var flowerShape = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4));
-    for (var f = 0; f < 160; f++) {
-        var fx = random() * 1600 - 800;
-        var fz = random() * 1600 - 800;
-        if (nearPath(fx, fz, 10) || (terrain.isWaterArea(fx, fz) || nearHouse(fx, fz, 0))) continue;
-        flowerShape.position.set(fx, terrain.heightAt(fx, fz) + 1.5, fz);
-        flowerShape.scale.set(1.6, .9, 1.6);
-        flowerShape.updateMatrix();
-        flowers.merge(flowerShape.geometry, flowerShape.matrix);
-    }
-    details.add(new THREE.Mesh(flowers, material(0xe8dca6)));
     scene.add(details);
     addForestLandmarks(scene, terrain);
     return terrain;

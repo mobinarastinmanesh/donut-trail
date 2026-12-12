@@ -52,6 +52,7 @@ function createForestDeer(scene, terrain, trees, stones) {
     new THREE.GLTFLoader().load('model/deer/stag.glb', asset => {
         asset.scene.traverse(mesh => {
             if (!mesh.isMesh) return;
+            applyWoodlandCoat(mesh,false);
             mesh.material.map.encoding = THREE.LinearEncoding;
             mesh.material.map.needsUpdate = true;
             mesh.castShadow = true;

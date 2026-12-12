@@ -1,17 +1,37 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پایان مسیر | لاکی</title><link rel="stylesheet" href="trail.css">
-<body class="poster"><canvas class="woods" aria-hidden="true"></canvas><main><p class="tag">ردّ دونات · پایان مسیر</p><h1 id="title"></h1><p class="desc" id="detail"></p><p class="result" id="result"></p><a class="action" href="project.html">دوباره بازی کن ←</a><a class="secondary" href="start.html">منوی اصلی</a></main><script src="woodland-poster.js"></script>
-<script src="game-rules.js"></script>
-<script>
-const params = new URLSearchParams(location.search);
-const endings = {win:['سبد پُر شد!','لاکی هر ۱۲ دونات را پیدا کرد.'],lake:['افتادی توی آب!','برای رسیدن به ساحل مقابل، بین نرده‌های طنابی پل حرکت کن.'],time:['وقت تمام شد','دونات‌های مسیر خاکی را دنبال کن. آن‌سوی پل هم دونات هست.'],wolf:['گرگ به لاکی رسید!','وقتی گرگ نزدیک شد، سریع بدو تا از قلمروش خارج شوی.'],pinecone:['میوهٔ کاج به لاکی خورد!','دفعهٔ بعد کمی صبر کن تا راه باز شود، یا از کنار میوهٔ کاج بگذر.'],tree:['پایان مسیر','برخورد با تنهٔ درخت از جان لاکی کم می‌کند.']};
-const reason=params.get('reason'), ending=Object.hasOwn(endings,reason)?endings[reason]:endings.tree;
-const digits=new Intl.NumberFormat('fa-IR');
-document.getElementById('title').textContent=ending[0];
-document.getElementById('detail').textContent=ending[1];
-if(params.has('score')){
- const score=Math.min(trailRules.donuts,Math.max(0,Number(params.get('score'))||0)), elapsed=Math.min(trailRules.seconds,Math.max(0,Number(params.get('elapsed'))||0));
- let result=digits.format(score)+' از ۱۲ دونات  ·  '+digits.format(elapsed)+' ثانیه';
- try {const best=localStorage.getItem('laki.trail.pinecones.fastest');if(best)result+='  ·  بهترین زمان '+digits.format(Number(best))+' ثانیه';}catch(e){}
- document.getElementById('result').textContent=result;
-}
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trail results | Donut Trail</title><link rel="stylesheet" href="trail.css">
+</head>
+<body class="poster">
+  <canvas class="woods" aria-hidden="true"></canvas>
+  <main><p class="tag">Donut Trail · Round results</p><h1 id="title"></h1><p class="desc" id="detail"></p><p class="result" id="result"></p>
+    <a class="action" href="project.html">Play again</a><a class="secondary" href="start.html">Main menu</a></main>
+  <script src="woodland-poster.js"></script><script src="game-rules.js"></script>
+  <script>
+    const params=new URLSearchParams(location.search);
+    const endings={
+      win:['Basket full!', 'Laki found all '+trailRules.donuts+' donuts.'],
+      lake:['Into the water!', 'Stay between the bridge rails to reach the far bank.'],
+      time:['Time’s up', 'Follow the dirt trail. There are more donuts beyond the bridge.'],
+      wolf:['Caught by the wolf!', 'Sprint out of the wolf’s territory to lose it.'],
+      pinecone:['Hit by a pinecone!', 'Wait for it to roll past or slip around the side.'],
+      tree:['End of the trail', 'Give the trunks a little more room when you turn.']
+    };
+    const reason=params.get('reason'), ending=Object.hasOwn(endings,reason)?endings[reason]:endings.tree;
+    document.getElementById('title').textContent=ending[0];
+    document.getElementById('detail').textContent=ending[1];
+    if(params.has('score')){
+      const score=Math.min(trailRules.donuts,Math.max(0,Number(params.get('score'))||0));
+      const elapsed=Math.min(trailRules.seconds,Math.max(0,Number(params.get('elapsed'))||0));
+      let result=score+' of '+trailRules.donuts+' donuts · '+elapsed+' s';
+      try {
+        const best=Number(localStorage.getItem('laki.trail.pinecones.fastest'));
+        if(best>0)result+=' · Best time '+best+' s';
+      } catch(e) {}
+      document.getElementById('result').textContent=result;
+    }
+  </script>
+</body>
+</html>

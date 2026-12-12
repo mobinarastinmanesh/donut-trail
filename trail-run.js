@@ -6,12 +6,16 @@
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 1, 22000);
     const renderer = new THREE.WebGLRenderer({antialias:true});
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches ? 1.5 : 2));
     renderer.setSize(innerWidth, innerHeight);
     document.body.appendChild(renderer.domElement);
     const trees = new THREE.Group(), terrain = createForest(scene,trees);
     const updateAtmosphere=createForestAtmosphere(scene,renderer,terrain.groundWeather);
     const pressed = new Set(), touch = new Map();
+    const wheel = createSteeringWheel(el('wheel'),unlockAudio);
+    function releaseControls(){
+        pressed.clear();touch.clear();wheel.reset();
+    }
     const clock = new THREE.Clock();
     let elapsed=0, score=0, health=4, lastHit=-5, paused=false, finished=false, previousTime=-1, notice;
     let playerLoaded=false, kitLoaded=false, kitAvailable=false;
@@ -19,7 +23,7 @@
         if(!playerLoaded||!kitLoaded)return;
         el('loading').hidden=true;
         unlockAudio();
-        announce(kitAvailable?'از پل بگذر؛ بچه‌روباه آن‌طرف رود کنار مسیر می‌گردد':'ردّ دونات‌ها را تا آن‌سوی پل دنبال کن',3500);
+        announce(kitAvailable?'Your cub is across the bridge, beside the trail.':'Follow the donuts across the bridge.',3500);
     }
     const kit=createFoxKit(scene,terrain,available=>{
         kitLoaded=true;kitAvailable=available;enterForest();
@@ -27,7 +31,7 @@
     const fox = createPlayerFox(function () {
         playerLoaded=true;enterForest();
     },function () {
-        el('loading').innerHTML='<p>روباه بارگذاری نشد.</p><a class="action" href="project.html">تلاش دوباره</a>';
+        el('loading').innerHTML='<p>The fox could not load.</p><a class="action" href="project.html">Try again</a>';
     });
     fox.position.set(10,terrain.heightAt(10,0),0); fox.scale.setScalar(30); scene.add(fox);
     const wolf=createForestWolf(scene,terrain);
@@ -122,12 +126,13 @@
         fox.position.set(checkpoint.x,terrain.heightAt(checkpoint.x,checkpoint.z),checkpoint.z);
         fox.rotation.y=0;lastHit=elapsed;
         kit.returnToBank(fox);
-        pressed.clear();touch.clear();
-        announce('به ساحل برگشتی · یک جان کم شد',1800);
+        releaseControls();
+        announce('Back on the bank · One life lost',1800);
     }
     terrain.habitatVisibility = createHabitatVisibility();
     const updateFish = createForestFish(scene,terrain);
     const stones=createForestStones(scene,terrain,trees);
+    plantForestFlowers(scene,terrain,trees,stones);
     const updateBirds=createForestBirds(scene,terrain,stones,trees);
     const updateDeer=createForestDeer(scene,terrain,trees,stones);
     const ambience=createForestAmbience();
@@ -138,7 +143,7 @@
     function updateAudio(){
         chime.muted=knock.muted=muted;
         if(muted)ambience.pause();
-        el('audio').textContent=muted?'وصل صدا':'قطع صدا';
+        el('audio').textContent=muted?'Unmute':'Mute';
         el('audio').setAttribute('aria-pressed',String(muted));
     }
     updateAudio();
@@ -169,7 +174,7 @@
     }
     function setPaused(value){
         if(finished||!fox.userData.ready||!kitLoaded)return;
-        paused=value;pressed.clear();touch.clear();clock.getDelta();
+        paused=value;releaseControls();clock.getDelta();
         el('break').hidden=!value;el('pause').hidden=value;
         if(value){ambience.pause();el('resume').focus();}else{unlockAudio();el('pause').focus();}
     }
@@ -181,10 +186,11 @@
         if(arrows.includes(e.key)){e.preventDefault();if(!paused){pressed.add(e.key);unlockAudio();}}
     });
     window.addEventListener('keyup',e=>pressed.delete(e.key));
-    document.addEventListener('visibilitychange',()=>{if(document.hidden){ambience.pause();setPaused(true);}});
-    window.addEventListener('blur',()=>{pressed.clear();touch.clear();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseControls();ambience.pause();setPaused(true);}});
+    window.addEventListener('blur',releaseControls);
+    window.addEventListener('orientationchange',releaseControls);
     document.querySelectorAll('[data-key]').forEach(button=>{
-        button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);touch.set(e.pointerId,button.dataset.key);unlockAudio();};
+        button.onpointerdown=e=>{if(paused||finished)return;button.setPointerCapture(e.pointerId);touch.set(e.pointerId,button.dataset.key);unlockAudio();};
         button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touch.delete(e.pointerId);
     });
     function held(key){return pressed.has(key)||Array.from(touch.values()).includes(key);}
@@ -195,12 +201,12 @@
         if(elapsed-lastHit<1.6)return;
         if(motion.cone || rollingCones.some(cone=>terrain.collision.overlapsFox(cone.footprint,fox))){
             lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
-            if(!health)end('pinecone');else announce('برخورد با میوهٔ کاج · یک جان کم شد',1200);
+            if(!health)end('pinecone');else announce('Pinecone hit · One life lost',1200);
             return;
         }
         if(struckTree){
             lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
-            if(!health)end('tree');else announce('برخورد با درخت · یک جان کم شد',1200);
+            if(!health)end('tree');else announce('Tree hit · One life lost',1200);
         }
     }
     function checkPickups(){
@@ -212,10 +218,10 @@
             pickups.splice(i,1);scene.remove(piece);
             const previousScore=score;
             score=Math.min(goal,score+piece.userData.value);
-            el('score').textContent=digits.format(score)+' از ۱۲ دونات';
+            el('score').textContent=digits.format(score)+' of '+goal+' donuts';
             for(let slot=previousScore;slot<score;slot++)el('dots').children[slot].className='full';
             sound(chime);
-            announce(piece.userData.value===3?'دونات عسلی · سه خانه برای لاکی!':score===6?'نصف سبد پُر شد!':'یک دونات برای لاکی!',800);
+            announce(piece.userData.value===3?'Honey donut · Three for the basket!':score===6?'Basket half full!':'One more donut!',800);
             if(score===goal){end('win');return;}
         }
     }
@@ -256,7 +262,7 @@
         if(fox.userData.ready&&kitLoaded&&!paused&&!finished){
             elapsed=Math.min(limit,elapsed+actual);
             const left=Math.ceil(limit-elapsed);
-            if(left!==previousTime){el('time').textContent=digits.format(left)+' ث';el('time').classList.toggle('urgent',left<=10);previousTime=left;}
+            if(left!==previousTime){el('time').textContent=digits.format(left)+' s';el('time').classList.toggle('urgent',left<=10);previousTime=left;}
             if(left===0){end('time');return;}
             const touchSprint=held('SprintForward');
             const run=Number(held('ArrowUp')||touchSprint)-Number(held('ArrowDown'));
@@ -264,7 +270,8 @@
             const boost=wantsSprint?Math.min(stamina,dt):0;
             stamina=wantsSprint?Math.max(0,stamina-boost):Math.min(4,stamina+dt*.75);
             staminaMeter.value=stamina;
-            const turn=(Number(held('ArrowLeft'))-Number(held('ArrowRight')))*dt*Math.PI/2;
+            const steering=THREE.Math.clamp(Number(held('ArrowLeft'))-Number(held('ArrowRight'))+wheel.turn,-1,1);
+            const turn=steering*dt*Math.PI/2;
             moveCones();
             const motion=terrain.collision.move(fox,turn,-run*dt*100-boost*80);
             fox.position.x=THREE.Math.clamp(fox.position.x,-3450,3450);
@@ -276,17 +283,17 @@
             const kitEvent=kit.update(dt,fox,wolf.model.position);
             if(wolfEvent){
                 chaseAlert.hidden=wolfEvent!=='spotted';
-                if(wolfEvent==='escaped')announce('از گرگ فاصله گرفتی!',1500);
+                if(wolfEvent==='escaped')announce('You lost the wolf!',1500);
                 if(wolfEvent==='caught'&&elapsed-lastHit>=1.6){
                     lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
                     if(!health){end('wolf');return;}
-                    announce('گرگ بهت رسید · یک جان کم شد',1500);
+                    announce('Wolf caught you · One life lost',1500);
                 }
             }
             checkObstacles(motion);if(!finished)checkPickups();
             if(!finished && wolfEvent!=='caught'){
-                if(kitEvent==='frightened')announce('بچه‌روباه ترسید و به مادرش پناه آورد!',1700);
-                else if(kitEvent==='found')announce('بچه‌روباه مادرش را پیدا کرد!',2000);
+                if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);
+                else if(kitEvent==='found')announce('Your cub found you!',2000);
             }
             updateFish(dt);
             updateBirds(dt);

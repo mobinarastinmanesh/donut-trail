@@ -4,6 +4,10 @@ Source: https://sketchfab.com/3d-models/low-poly-nature-pack-1000-game-assets-26
 License: Creative Commons Attribution 4.0 International (CC BY 4.0)
 License text: https://creativecommons.org/licenses/by/4.0/
 
-Changes: Selected 13 meshes were extracted from the source GLB into a compact
+Changes: Thirteen tree and shrub meshes were extracted from the source GLB into a compact
 binary and manifest. Selected trees and shrubs are scaled and positioned in
 the game. The extraction script is in tools/extract_nature.py.
+
+All 84 daisies, 109 lavenders, 113 tulips and 19 azaleas are included in
+model/flowers/. Their vertex data was quantized for the game using
+tools/extract_flowers.py.
