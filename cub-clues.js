@@ -1,13 +1,13 @@
 // Plan a short ground trail from the bridge to the clearing outside this round's den.
-function cubSearchPath(terrain, stones, den) {
-    const step=18, startX=terrain.bridge.x, startZ=terrain.bridge.z-terrain.bridge.halfLength-32;
+function cubSearchPath(terrain, stones, den, clearance=14) {
+    const step=clearance, startX=terrain.bridge.x, startZ=terrain.bridge.z-terrain.bridge.halfLength-32;
     const visited=new Set(['0,0']);
     const first={x:startX,z:startZ,i:0,j:0,parent:null,cost:0,estimate:0};
     const queue=[first];
     while(queue.length){
         queue.sort((a,b)=>b.estimate-a.estimate);
         const point=queue.pop();
-        if(Math.hypot(point.x-den.x,point.z-den.z)<100){
+        if(Math.hypot(point.x-den.x,point.z-den.z)<18){
             const path=[];
             for(let p=point;p;p=p.parent)path.push(p);
             return path.reverse();
@@ -17,11 +17,11 @@ function cubSearchPath(terrain, stones, den) {
             if(visited.has(key))continue;
             const x=startX+i*step,z=startZ+j*step;
             if(z>startZ+12 || z<den.z-200 || x<Math.min(startX,den.x)-220 || x>Math.max(startX,den.x)+220)continue;
-            if(terrain.isWaterArea(x,z)||stones.blocks(x,z,20)||!terrain.collision.clearGround(x,z,20)){
+            if(terrain.isWaterArea(x,z)||stones.blocks(x,z,clearance)||!terrain.collision.clearGround(x,z,clearance)){
                 visited.add(key);continue;
             }
             const midX=(x+point.x)/2,midZ=(z+point.z)/2;
-            if(terrain.isWaterArea(midX,midZ)||!terrain.collision.clearGround(midX,midZ,18))continue;
+            if(terrain.isWaterArea(midX,midZ)||stones.blocks(midX,midZ,clearance)||!terrain.collision.clearGround(midX,midZ,clearance))continue;
             const cost=point.cost+Math.hypot(x-point.x,z-point.z);
             visited.add(key);
             queue.push({x,z,i,j,parent:point,cost,estimate:cost+Math.hypot(x-den.x,z-den.z)});
@@ -45,10 +45,9 @@ function createCubClues(scene,terrain,stones,kit){
     }
     const ink=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,
         depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    const approachInk=ink.clone();
     const mud=new THREE.Color(0x39271f), frost=new THREE.Color(0x677e91);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let flowers=null,planned=false,nearby=false;
+    let flowers=null,planned=false,retryAt=0,nearby=false;
     function plant(patch,index){
         if(patch.approach)return;
         const {geometry,material,height}=flowers;
@@ -72,9 +71,9 @@ function createCubClues(scene,terrain,stones,kit){
             const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length;
             if(i%3===0){
                 const stems=new THREE.Group(), prints=new THREE.Geometry(), group=new THREE.Group();
-                const mesh=new THREE.Mesh(prints,approach?approachInk:ink);
+                const mesh=new THREE.Mesh(prints,ink);
                 mesh.renderOrder=1;group.add(stems,mesh);trail.add(group);
-                patch={x:a.x,z:a.z,dx,dz,group,stems,prints,imprints:mesh,approach};
+                patch={x:a.x,z:a.z,dx,dz,group,stems,prints,approach};
                 patches.push(patch);
                 if(flowers)plant(patch,patches.length-1);
             }
@@ -106,20 +105,23 @@ function createCubClues(scene,terrain,stones,kit){
     function update(time,player){
         trail.visible=!kit.following;
         if(!trail.visible)return;
-        if(!planned && player.z<terrain.bridge.z+40){
-            build(cubSearchPath(terrain,stones,den),false);
-            planned=true;
+        if(!planned && time>=retryAt && player.z<terrain.bridge.z+40){
+            let path=cubSearchPath(terrain,stones,den);
+            if(!path.length)path=cubSearchPath(terrain,stones,den,9);
+            if(path.length>1){
+                build(path,false);
+                planned=true;
+            }
+            retryAt=time+2;
         }
-        const weather=terrain.groundWeather.value, tracks=flowers?Math.max(weather.x,weather.y):1;
-        ink.opacity=.88*tracks;ink.color.copy(mud).lerp(frost,weather.y);
-        approachInk.color.copy(mud).lerp(frost,weather.y);approachInk.opacity=.88;
+        const weather=terrain.groundWeather.value, tracks=Math.max(weather.x,weather.y);
+        ink.opacity=.83+.12*tracks;ink.color.copy(mud).lerp(frost,weather.y);
         nearby=false;
         patches.forEach((p,i)=>{
             p.group.visible=Math.hypot(player.x-p.x,player.z-p.z)<180;
             if(!p.group.visible)return;
             if(p.approach)return;
             nearby=true;
-            p.imprints.visible=ink.opacity>.025;
             p.stems.children.forEach((stem,j)=>{
                 const phase=(time*.8-i*.16-j*.06)*Math.PI*2;
                 const bend=(1-tracks)*(still ? .3 : .12+.5*Math.pow((1+Math.sin(phase))/2,4));
@@ -129,7 +131,7 @@ function createCubClues(scene,terrain,stones,kit){
     }
     function hint(){
         if(!nearby)return 'Search '+side+' of the trail';
-        return ink.opacity>.4?'Follow the pawprints':'Watch the flowers sway';
+        return 'Follow the pawprints';
     }
     return {setFlowers,update,hint};
 }
