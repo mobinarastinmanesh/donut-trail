@@ -74,7 +74,7 @@ function addForestLandmarks(scene, terrain) {
     }
 
     // Load only the cottage from the original diorama on mobile.
-    fetch('model/diorama/cottage.json').then(function(response) {
+    terrain.cottageReady = fetch('model/diorama/cottage.json').then(function(response) {
         if (!response.ok) throw new Error('HTTP '+response.status);
         return response.json();
     }).then(function(data) {
@@ -100,6 +100,12 @@ function addForestLandmarks(scene, terrain) {
         house.castShadow = house.receiveShadow = true;
         house.name = 'forest-house';
         scene.add(house);
-        terrain.collision.box(-185,-210,size.x/2,size.z/2);
-    }).catch(function (error) { console.error('Could not load the forest house:', error); });
+        terrain.collision.box(house.position.x,house.position.z,size.x/2,size.z/2);
+        terrain.atCottage = function (position) {
+            const dx = Math.max(0, Math.abs(position.x-house.position.x)-size.x/2);
+            const dz = Math.max(0, Math.abs(position.z-house.position.z)-size.z/2);
+            return Math.hypot(dx,dz) <= 32;
+        };
+        return true;
+    }).catch(function (error) { console.error('Could not load the forest house:', error); return false; });
 }

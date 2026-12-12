@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Donut Trail | Laki’s Forest</title>
-<link rel="stylesheet" href="trail.css?v=touch2">
+<link rel="stylesheet" href="trail.css?v=homecoming">
 <script src="lib/three.js"></script><script src="lib/GLTFLoader.js"></script><script src="lib/inflate.min.js"></script>
-<script src="game-rules.js"></script><script src="forest-collision.js"></script><script src="landmarks.js?v=cottage"></script><script src="woodland-coat.js"></script><script src="fox.js?v=coat"></script><script src="nature.js?v=weather"></script><script src="forest.js?v=solid"></script>
+<script src="game-rules.js"></script><script src="forest-collision.js"></script><script src="landmarks.js?v=homecoming"></script><script src="woodland-coat.js"></script><script src="fox.js?v=coat"></script><script src="nature.js?v=weather"></script><script src="forest.js?v=solid"></script>
 </head><body class="playfield">
 <header class="hud" aria-label="Round status">
   <div class="panel">
+    <div id="objective" role="status">Find your cub across the bridge</div>
     <div class="stats"><strong class="score" id="score">0 of 12 donuts</strong><span class="clock" id="time" aria-label="Time remaining"><span data-rule="seconds">90</span> s</span><span class="hurt" id="health" aria-label="Lives">♥ 4</span></div>
     <div class="dots" aria-hidden="true" id="dots"></div>
     <label class="stamina">Stamina <meter id="stamina" min="0" max="4" value="4"></meter></label>
@@ -23,8 +24,8 @@
 </div>
 <div class="veil" id="loading" role="status"><p>Entering the forest…</p></div>
 <section class="veil" id="break" role="dialog" aria-modal="true" aria-labelledby="break-title" hidden><div>
-  <h2 id="break-title">Trail paused</h2><p>Cross the bridge to find your cub. Dodge rolling pinecones and save your sprint for the wolf.</p>
+  <h2 id="break-title">Trail paused</h2><p>Find your cub across the bridge, then bring them back to the cottage before time runs out. Donuts fill your bonus basket.</p>
   <p class="touch-tip">Turn the rim or drag the center to steer. Hold a pedal with your other thumb and slide to switch.</p><p class="keyboard-tip">Use the arrow keys to move and turn. Hold Shift to sprint.</p>
   <button class="action" id="resume">Resume</button><a class="secondary" href="start.html">Main menu</a>
 </div></section>
-<script src="fox-kit.js?v=far-bank"></script><script src="wolf.js?v=coat"></script><script src="atmosphere.js?v=ridges"></script><script src="forest-habitats.js?v=coat"></script><script src="forest-fish.js?v=spread"></script><script src="forest-stones.js?v=solid"></script><script src="forest-birds.js?v=horizon"></script><script src="deer.js?v=coat"></script><script src="forest-audio.js"></script><script src="forest-flowers.js"></script><script src="steering-wheel.js?v=touch2"></script><script src="trail-run.js?v=touch2"></script></body></html>
+<script src="fox-kit.js?v=homecoming"></script><script src="wolf.js?v=coat"></script><script src="atmosphere.js?v=ridges"></script><script src="forest-habitats.js?v=coat"></script><script src="forest-fish.js?v=spread"></script><script src="forest-stones.js?v=solid"></script><script src="forest-birds.js?v=horizon"></script><script src="deer.js?v=coat"></script><script src="forest-audio.js"></script><script src="forest-flowers.js"></script><script src="steering-wheel.js?v=touch2"></script><script src="trail-run.js?v=homecoming"></script></body></html>

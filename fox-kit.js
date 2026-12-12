@@ -56,12 +56,12 @@ function createFoxKit(scene, terrain, onLoad) {
         return distance < 28 || (distance < 86 &&
             dx * Math.sin(cub.rotation.y) + dz * Math.cos(cub.rotation.y) > .12 * distance);
     }
-    function append(x, z) {
+    function append(x, z, threshold = 1) {
         const last = trail[trail.length - 1];
         const fromX = last ? last.x : cub.position.x;
         const fromZ = last ? last.y : cub.position.z;
         const distance = Math.hypot(x - fromX, z - fromZ);
-        if (distance < 1) return;
+        if (distance < threshold) return;
         trail.push(new THREE.Vector2(x, z));
         remaining += distance;
     }
@@ -71,8 +71,10 @@ function createFoxKit(scene, terrain, onLoad) {
     }
     function follow(mother, dt) {
         // Keep a distance along the route, including turns, instead of cutting across the river.
-        append(mother.position.x, mother.position.z);
-        const excess = Math.max(0, remaining - (frightened ? 22 : spacing));
+        const atCottage = terrain.atCottage(mother.position);
+        append(mother.position.x, mother.position.z, atCottage ? .0001 : 1);
+        const followDistance = atCottage ? 0 : frightened ? 22 : spacing;
+        const excess = Math.max(0, remaining - followDistance);
         const speed = frightened ? 260 : Math.min(230, 64 + 3 * excess);
         const distance = Math.min(excess, dt * speed);
         let budget = distance;
@@ -143,5 +145,5 @@ function createFoxKit(scene, terrain, onLoad) {
         cub.rotation.y = mother.rotation.y + Math.PI;
         append(mother.position.x, mother.position.z);
     }
-    return {update, returnToBank};
+    return {update, returnToBank, get following() { return following; }, position: cub.position};
 }

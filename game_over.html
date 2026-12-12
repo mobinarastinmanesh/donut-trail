@@ -12,9 +12,10 @@
   <script>
     const params=new URLSearchParams(location.search);
     const endings={
+      home:['Home together!', 'Laki and her cub made it safely back to the cottage.'],
       win:['Basket full!', 'Laki found all '+trailRules.donuts+' donuts.'],
       lake:['Into the water!', 'Stay between the bridge rails to reach the far bank.'],
-      time:['Time’s up', 'Follow the dirt trail. There are more donuts beyond the bridge.'],
+      time:['Time’s up', 'Cross the bridge to find your cub, then return to the cottage together.'],
       wolf:['Caught by the wolf!', 'Sprint out of the wolf’s territory to lose it.'],
       pinecone:['Hit by a pinecone!', 'Wait for it to roll past or slip around the side.'],
       tree:['End of the trail', 'Give the trunks a little more room when you turn.']
@@ -27,7 +28,7 @@
       const elapsed=Math.min(trailRules.seconds,Math.max(0,Number(params.get('elapsed'))||0));
       let result=score+' of '+trailRules.donuts+' donuts · '+elapsed+' s';
       try {
-        const best=Number(localStorage.getItem('laki.trail.pinecones.fastest'));
+        const best=Number(localStorage.getItem(reason==='win'?'laki.trail.pinecones.fastest':'laki.trail.home.fastest'));
         if(best>0)result+=' · Best time '+best+' s';
       } catch(e) {}
       document.getElementById('result').textContent=result;

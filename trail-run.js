@@ -18,20 +18,23 @@
     }
     const clock = new THREE.Clock();
     let elapsed=0, score=0, health=4, lastHit=-5, paused=false, finished=false, previousTime=-1, notice;
-    let playerLoaded=false, kitLoaded=false, kitAvailable=false;
-    function enterForest(){
-        if(!playerLoaded||!kitLoaded)return;
+    let roundReady=false;
+    function loadFailed(name){
+        el('loading').innerHTML='<p>The '+name+' could not load.</p><a class="action" href="project.html">Try again</a>';
+    }
+    let kit, fox;
+    const kitReady=new Promise(resolve=>{
+        kit=createFoxKit(scene,terrain,resolve);
+    });
+    const foxReady=new Promise(resolve=>{
+        fox=createPlayerFox(()=>resolve(true),()=>resolve(false));
+    });
+    Promise.all([foxReady,kitReady,terrain.cottageReady]).then(([adult,cub,cottage])=>{
+        if(!adult||!cub||!cottage){loadFailed(!adult?'fox':!cub?'cub':'cottage');return;}
+        clock.getDelta();
+        roundReady=true;
         el('loading').hidden=true;
         unlockAudio();
-        announce(kitAvailable?'Your cub is across the bridge, beside the trail.':'Follow the donuts across the bridge.',3500);
-    }
-    const kit=createFoxKit(scene,terrain,available=>{
-        kitLoaded=true;kitAvailable=available;enterForest();
-    });
-    const fox = createPlayerFox(function () {
-        playerLoaded=true;enterForest();
-    },function () {
-        el('loading').innerHTML='<p>The fox could not load.</p><a class="action" href="project.html">Try again</a>';
     });
     fox.position.set(10,terrain.heightAt(10,0),0); fox.scale.setScalar(30); scene.add(fox);
     const wolf=createForestWolf(scene,terrain);
@@ -167,13 +170,13 @@
         if(finished)return;
         finished=true;ambience.pause();
         const seconds=Math.ceil(elapsed);
-        if(reason==='win'){
-            try{const best=Number(localStorage.getItem('laki.trail.pinecones.fastest'));if(!best||seconds<best)localStorage.setItem('laki.trail.pinecones.fastest',seconds);}catch(e){}
+        if(reason==='home'){
+            try{const best=Number(localStorage.getItem('laki.trail.home.fastest'));if(!best||seconds<best)localStorage.setItem('laki.trail.home.fastest',seconds);}catch(e){}
         }
         location.href='game_over.html?'+new URLSearchParams({reason,score,elapsed:seconds});
     }
     function setPaused(value, focusButton=false){
-        if(finished||!fox.userData.ready||!kitLoaded)return;
+        if(finished||!roundReady)return;
         paused=value;releaseControls();clock.getDelta();
         el('break').hidden=!value;el('pause').hidden=value;
         if(value)ambience.pause();else unlockAudio();
@@ -228,15 +231,14 @@
             const piece=pickups[i], pos=piece.position;
             pos.y=piece.userData.rest+1.6*Math.sin(elapsed*3+i);
             piece.rotation.y=.55*Math.sin(elapsed*2+i);
-            if(Math.hypot(pos.x-fox.position.x,pos.z-fox.position.z)>17)continue;
+            if(score===goal || Math.hypot(pos.x-fox.position.x,pos.z-fox.position.z)>17)continue;
             pickups.splice(i,1);scene.remove(piece);
             const previousScore=score;
             score=Math.min(goal,score+piece.userData.value);
             el('score').textContent=digits.format(score)+' of '+goal+' donuts';
             for(let slot=previousScore;slot<score;slot++)el('dots').children[slot].className='full';
             sound(chime);
-            announce(piece.userData.value===3?'Honey donut · Three for the basket!':score===6?'Basket half full!':'One more donut!',800);
-            if(score===goal){end('win');return;}
+            announce(score===goal?'Basket full!':piece.userData.value===3?'Honey donut · Three for the basket!':score===6?'Basket half full!':'One more donut!',800);
         }
     }
     const look=new THREE.Vector3(), wolfOffset=new THREE.Vector3();
@@ -273,7 +275,7 @@
     function frame(){
         requestAnimationFrame(frame);
         const actual=clock.getDelta(), dt=Math.min(.1,actual);
-        if(fox.userData.ready&&kitLoaded&&!paused&&!finished){
+        if(roundReady&&!paused&&!finished){
             elapsed=Math.min(limit,elapsed+actual);
             const left=Math.ceil(limit-elapsed);
             if(left!==previousTime){el('time').textContent=digits.format(left)+' s';el('time').classList.toggle('urgent',left<=10);previousTime=left;}
@@ -294,6 +296,7 @@
             animatePlayerFox(fox,dt,motion.moved,run<0,boost>0);
             if(terrain.isInWater(fox.position.x,fox.position.z)){fallInWater();return;}
             const wolfEvent=wolf.update(dt,fox.position);
+            const wasFollowing=kit.following;
             const kitEvent=kit.update(dt,fox,wolf.model.position);
             if(wolfEvent){
                 chaseAlert.hidden=wolfEvent!=='spotted';
@@ -306,8 +309,19 @@
             }
             checkObstacles(motion);if(!finished)checkPickups();
             if(!finished && wolfEvent!=='caught'){
-                if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);
-                else if(kitEvent==='found')announce('Your cub found you!',2000);
+                if(!wasFollowing && kit.following)announce('Together again! Head back across the bridge.',2600);
+                else if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);
+            }
+            if(!finished && kit.following){
+                const atHome=terrain.atCottage(fox.position);
+                if(atHome && terrain.atCottage(kit.position)){end('home');return;}
+                const objective=atHome?'Wait for your cub':'Bring your cub to the cottage';
+                if(el('objective').textContent!==objective)el('objective').textContent=objective;
+                // Falling on the way back returns the pair to the bank they came from.
+                const riverOffset=fox.position.z-terrain.riverCenter(fox.position.x);
+                if(Math.abs(riverOffset)>85){
+                    checkpoint.z=terrain.bridge.z+Math.sign(riverOffset)*(terrain.bridge.halfLength+13);
+                }
             }
             updateFish(dt);
             updateBirds(dt);
