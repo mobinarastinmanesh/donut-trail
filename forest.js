@@ -140,11 +140,9 @@ function createForest(scene, trees) {
     var trunk = material(0x866444);
     var leaf = [material(0x658a3a), material(0x789b47), material(0x8cad51)];
     var pine = [material(0x587c38), material(0x6d9141), material(0x83a44c)];
-    var rocks = [material(0x828778), material(0x989d8d), material(0x747c6c)];
     var mushroomStem = material(0xe9ddb7);
     var mushroomCap = material(0xd0784b);
     var sphere = new THREE.SphereGeometry(1, 10, 7);
-    var rockShape = new THREE.IcosahedronGeometry(1, 1);
     var cone = new THREE.ConeGeometry(1, 1, 9);
     var trunkShape = new THREE.CylinderGeometry(.7, 1, 1, 8);
 
@@ -203,42 +201,6 @@ function createForest(scene, trees) {
     water.receiveShadow = true;
     water.name = 'forest-lake';
     scene.add(water);
-
-    // Reeds and small stones follow the actual, uneven shoreline.
-    var shoreReeds = new THREE.Geometry();
-    var shoreStones = new THREE.Geometry();
-    var reedBlade = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 5));
-    var shoreStone = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0));
-    for (var shore = 0; shore < 220; shore++) {
-        var a = random() * Math.PI * 2;
-        var distance = (1.05 + random() * .32) * terrain.lakeBoundary(a);
-        var sx = terrain.lake.x + Math.cos(a) * terrain.lake.radiusX * distance;
-        var sz = terrain.lake.z + Math.sin(a) * terrain.lake.radiusZ * distance;
-        var sy = terrain.heightAt(sx, sz);
-        if (sy < terrain.lake.waterY + .4 || sy > terrain.lake.waterY + 9) continue;
-        if (shore % 4 === 0) {
-            var stoneSize = 2 + random() * 4;
-            shoreStone.position.set(sx, sy + stoneSize * .2, sz);
-            shoreStone.scale.set(stoneSize, stoneSize * .45, stoneSize * .75);
-            shoreStone.rotation.y = random() * Math.PI;
-            terrain.collision.outline(shoreStone,'stone');
-            shoreStone.updateMatrix();
-            shoreStones.merge(shoreStone.geometry, shoreStone.matrix);
-        } else {
-            for (var stem = 0; stem < 3; stem++) {
-                var reedHeight = 5 + random() * 8;
-                reedBlade.position.set(sx + (random() - .5) * 5, sy + reedHeight * .48, sz + (random() - .5) * 5);
-                reedBlade.scale.set(.55 + random() * .5, reedHeight, .55 + random() * .5);
-                reedBlade.rotation.z = (random() - .5) * .22;
-                reedBlade.updateMatrix();
-                shoreReeds.merge(reedBlade.geometry, reedBlade.matrix);
-            }
-        }
-    }
-    shoreReeds.computeFaceNormals();
-    shoreStones.computeFaceNormals();
-    scene.add(new THREE.Mesh(shoreReeds, new THREE.MeshLambertMaterial({color: 0x7d8550})));
-    scene.add(new THREE.Mesh(shoreStones, new THREE.MeshLambertMaterial({color: 0x858b7c})));
 
     function pathCenter(z) {
         return 34 * Math.sin(z / 330) + 10 * Math.sin(z / 105);
@@ -352,44 +314,14 @@ function createForest(scene, trees) {
         console.error('Could not load the nature assets:', error);
     });
 
-    // Small grass clusters give the open ground a softer, hand-built feel.
-    var blades = new THREE.Geometry();
-    for (var blade = 0; blade < 900; blade++) {
-        var gx = random() * 1900 - 950;
-        var gz = random() * 1900 - 950;
-        if (nearPath(gx, gz, 5) || (terrain.isWaterArea(gx, gz) || nearHouse(gx, gz, 0))) continue;
-        var bladeGround = terrain.heightAt(gx, gz);
-        var height = 3 + random() * 5;
-        for (var angle = 0; angle < 3; angle++) {
-            var theta = angle * Math.PI / 3 + random() * .3;
-            var bx = Math.cos(theta) * 2;
-            var bz = Math.sin(theta) * 2;
-            var first = blades.vertices.length;
-            blades.vertices.push(new THREE.Vector3(gx - bx, bladeGround + .2, gz - bz));
-            blades.vertices.push(new THREE.Vector3(gx + bx, bladeGround + .2, gz + bz));
-            blades.vertices.push(new THREE.Vector3(gx + bx * .35, bladeGround + height, gz + bz * .35));
-            blades.faces.push(new THREE.Face3(first, first + 1, first + 2));
-        }
-    }
-    blades.computeFaceNormals();
-    scene.add(new THREE.Mesh(blades, new THREE.MeshLambertMaterial({color: 0x607f3d, side: THREE.DoubleSide})));
-
-    // Ground details are visual only and sit away from the trail.
     var details = new THREE.Group();
-    for (var j = 0; j < 95; j++) {
+    for (var j = 0; j < 24; j++) {
         var dx = random() * 1900 - 950;
         var dz = random() * 1900 - 950;
         if (nearPath(dx, dz, 15) || (terrain.isWaterArea(dx, dz) || nearHouse(dx, dz, 0))) continue;
         var detailGround = terrain.heightAt(dx, dz);
-        if (j % 4 === 0) {
-            shape(details, trunkShape, mushroomStem, dx, detailGround + 3, dz, 2, 6, 2);
-            shape(details, sphere, mushroomCap, dx, detailGround + 6, dz, 6, 3, 6);
-        } else {
-            var size = 5 + random() * 8;
-            var boulder = shape(details, rockShape, rocks[j % rocks.length], dx, detailGround + size * .35, dz, size, size * .55, size * .8);
-            boulder.rotation.y = random() * Math.PI;
-            terrain.collision.outline(boulder,'stone');
-        }
+        shape(details, trunkShape, mushroomStem, dx, detailGround + 3, dz, 2, 6, 2);
+        shape(details, sphere, mushroomCap, dx, detailGround + 6, dz, 6, 3, 6);
     }
 
     // Plant low shrubs in loose clusters alongside the first stretch of path.
