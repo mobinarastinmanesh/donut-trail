@@ -67,7 +67,11 @@ function createWoodlandBridge(bridge) {
 }
 
 function addForestLandmarks(scene, terrain) {
-    scene.add(createWoodlandBridge(terrain.bridge));
+    var bridge = terrain.bridge;
+    scene.add(createWoodlandBridge(bridge));
+    for (const side of [-1,1]) {
+        terrain.collision.box(bridge.x+side*(bridge.halfWidth-1),bridge.z,2.05,bridge.halfLength+2.05);
+    }
 
     var fbx = new THREE.FBXLoader();
     fbx.setResourcePath('model/diorama/');
@@ -101,6 +105,6 @@ function addForestLandmarks(scene, terrain) {
         house.castShadow = house.receiveShadow = true;
         house.name = 'forest-house';
         scene.add(house);
-        terrain.houseReady = true;
+        terrain.collision.box(-185,-210,size.x*scale/2,size.z*scale/2);
     }, undefined, function (error) { console.error('Could not load the forest house:', error); });
 }

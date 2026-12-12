@@ -102,12 +102,14 @@
     const rollingCones=[{z:-750,phase:.4,speed:1.55},{z:-1940,phase:2.5,speed:1.95}];
     for(const cone of rollingCones){
         cone.mesh=new THREE.Mesh(coneShape,icing);
+        cone.footprint=terrain.collision.circle(0,cone.z,13,'cone');
         scene.add(cone.mesh);
     }
     function moveCones(){
         for(const cone of rollingCones){
             const offset=64*Math.sin(elapsed*cone.speed+cone.phase);
             const x=terrain.pathCenter(cone.z)+offset;
+            cone.footprint.x=x;
             cone.mesh.position.set(x,terrain.heightAt(x,cone.z)+10,cone.z);
             cone.mesh.rotation.z=-offset/10;
         }
@@ -186,19 +188,19 @@
         button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touch.delete(e.pointerId);
     });
     function held(key){return pressed.has(key)||Array.from(touch.values()).includes(key);}
-    function checkObstacles(){
+    let pressingTree=false;
+    function checkObstacles(motion){
+        const struckTree=motion.tree && !pressingTree;
+        pressingTree=motion.tree;
         if(elapsed-lastHit<1.6)return;
-        for(const cone of rollingCones){
-            if(fox.position.distanceToSquared(cone.mesh.position)>24*24)continue;
+        if(motion.cone || rollingCones.some(cone=>terrain.collision.overlapsFox(cone.footprint,fox))){
             lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
             if(!health)end('pinecone');else announce('برخورد با میوهٔ کاج · یک جان کم شد',1200);
             return;
         }
-        for(const tree of trees.children){
-            if(Math.hypot(tree.position.x-fox.position.x,tree.position.z-fox.position.z)>11+9*tree.scale.x)continue;
+        if(struckTree){
             lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
             if(!health)end('tree');else announce('برخورد با درخت · یک جان کم شد',1200);
-            break;
         }
     }
     function checkPickups(){
@@ -262,15 +264,13 @@
             const boost=wantsSprint?Math.min(stamina,dt):0;
             stamina=wantsSprint?Math.max(0,stamina-boost):Math.min(4,stamina+dt*.75);
             staminaMeter.value=stamina;
-            fox.rotation.y+=(Number(held('ArrowLeft'))-Number(held('ArrowRight')))*dt*Math.PI/2;
-            const prevX=fox.position.x,prevZ=fox.position.z;
-            fox.translateZ(-run*dt*100-boost*80);
-            if((terrain.houseReady&&terrain.nearHouse(fox.position.x,fox.position.z,-20)) ||
-                (stones.ready&&stones.blocks(fox.position.x,fox.position.z,6))){fox.position.x=prevX;fox.position.z=prevZ;}
+            const turn=(Number(held('ArrowLeft'))-Number(held('ArrowRight')))*dt*Math.PI/2;
+            moveCones();
+            const motion=terrain.collision.move(fox,turn,-run*dt*100-boost*80);
             fox.position.x=THREE.Math.clamp(fox.position.x,-3450,3450);
             fox.position.z=THREE.Math.clamp(fox.position.z,-3450,3450);
             fox.position.y=terrain.walkingHeight(fox.position.x,fox.position.z);
-            animatePlayerFox(fox,dt,!!run,run<0,boost>0);
+            animatePlayerFox(fox,dt,motion.moved,run<0,boost>0);
             if(terrain.isInWater(fox.position.x,fox.position.z)){fallInWater();return;}
             const wolfEvent=wolf.update(dt,fox.position);
             const kitEvent=kit.update(dt,fox,wolf.model.position);
@@ -283,14 +283,14 @@
                     announce('گرگ بهت رسید · یک جان کم شد',1500);
                 }
             }
-            moveCones();checkObstacles();if(!finished)checkPickups();
+            checkObstacles(motion);if(!finished)checkPickups();
             if(!finished && wolfEvent!=='caught'){
                 if(kitEvent==='frightened')announce('بچه‌روباه ترسید و به مادرش پناه آورد!',1700);
                 else if(kitEvent==='found')announce('بچه‌روباه مادرش را پیدا کرد!',2000);
             }
             updateFish(dt);
             updateBirds(dt);
-            updateDeer(dt);
+            updateDeer(dt,fox);
         }
         framePlayers(paused?0:dt);
         terrain.habitatVisibility.update(dt,camera.position);

@@ -26,7 +26,6 @@ function createForestStones(scene, terrain, trees) {
         stones.push({variant,x,z,width,yaw});
     }
     const perch = new THREE.Vector3(sites[0][1],terrain.heightAt(sites[0][1],sites[0][2]),sites[0][2]);
-    let ready = false;
     new THREE.GLTFLoader().load('model/stone/boulders.glb', asset => {
         const ray = new THREE.Raycaster();
         for (const stone of stones) {
@@ -40,6 +39,11 @@ function createForestStones(scene, terrain, trees) {
             rock.rotation.y = yaw;
             rock.position.set(x,terrain.heightAt(x,z)-width*.12,z);
             scene.add(rock);
+            const vertices = rock.geometry.attributes.position;
+            let radius = 0;
+            for (let i=0;i<vertices.count;i++)
+                radius = Math.max(radius,Math.hypot(vertices.getX(i),vertices.getZ(i)));
+            terrain.collision.circle(x,z,radius*width,'stone');
             if (x===perch.x && z===perch.z) {
                 rock.updateMatrixWorld(true);
                 ray.set(new THREE.Vector3(x,rock.position.y+2*width,z),new THREE.Vector3(0,-1,0));
@@ -47,10 +51,9 @@ function createForestStones(scene, terrain, trees) {
                 if(hit) perch.copy(hit.point);
             }
         }
-        ready = true;
     }, undefined, error => console.error('Could not load the forest stones:',error));
     function blocks(x,z,margin) {
         return stones.some(stone => Math.hypot(x-stone.x,z-stone.z)<stone.width*.46+margin);
     }
-    return {perch, blocks, get ready(){return ready;}};
+    return {perch, blocks};
 }

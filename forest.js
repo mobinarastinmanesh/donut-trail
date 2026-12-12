@@ -68,6 +68,7 @@ function createForestTerrain() {
 /* An original, lightweight forest built from shared Three.js shapes. */
 function createForest(scene, trees) {
     var terrain = createForestTerrain();
+    terrain.collision = createForestCollision();
     var groundY = terrain.base;
     var seed = 1937;
     function random() {
@@ -200,6 +201,7 @@ function createForest(scene, trees) {
             shoreStone.position.set(sx, sy + stoneSize * .2, sz);
             shoreStone.scale.set(stoneSize, stoneSize * .45, stoneSize * .75);
             shoreStone.rotation.y = random() * Math.PI;
+            terrain.collision.circle(sx,sz,stoneSize,'stone');
             shoreStone.updateMatrix();
             shoreStones.merge(shoreStone.geometry, shoreStone.matrix);
         } else {
@@ -231,7 +233,7 @@ function createForest(scene, trees) {
 
     function nearHouse(x, z, margin) { return Math.abs(x + 185) < 90 + margin && Math.abs(z + 210) < 90 + margin; }
     terrain.nearHouse = nearHouse;
-    terrain.houseReady = false;
+
 
     function makeTree(x, z, isPine, scale) {
         var tree = new THREE.Group();
@@ -249,10 +251,7 @@ function createForest(scene, trees) {
             shape(tree, sphere, leaf[1], 17, 68, 0, 22, 20, 22);
             shape(tree, sphere, leaf[2], 0, 79, -2, 22, 17, 21);
         }
-        var collider = new THREE.Mesh(new THREE.BoxGeometry(19, 42, 19), new THREE.MeshBasicMaterial({visible: false}));
-        collider.position.y = 21;
-        tree.add(collider);
-        tree.userData.collider = collider;
+        tree.userData.trunk = terrain.collision.circle(x,z,9*scale,'tree');
         trees.add(tree);
     }
 
@@ -313,7 +312,17 @@ function createForest(scene, trees) {
             visual.scale.set(modelScale, modelScale, modelScale);
             visual.position.y = -bounds.min.y * modelScale;
             visual.rotation.y = random() * Math.PI * 2;
-            while (tree.children.length > 1) tree.remove(tree.children[0]);
+            const vertices = asset.geometry.attributes.position;
+            if (asset.trunkRadius === undefined) {
+                let radius = 0;
+                for (let i=0;i<vertices.count;i++) {
+                    if ((vertices.getY(i)-bounds.min.y)*modelScale <= 12)
+                        radius = Math.max(radius,Math.hypot(vertices.getX(i),vertices.getZ(i)));
+                }
+                asset.trunkRadius = radius*modelScale;
+            }
+            tree.userData.trunk.radius = Math.max(3,asset.trunkRadius)*tree.scale.x;
+            while (tree.children.length) tree.remove(tree.children[0]);
             tree.add(visual);
         });
         shrubs.children.forEach(function (shrub) {
@@ -326,6 +335,9 @@ function createForest(scene, trees) {
             visual.position.y = -bounds.min.y * modelScale;
             visual.rotation.y = random() * Math.PI * 2;
             shrub.add(visual);
+            const footprint = new THREE.Box3().setFromObject(shrub);
+            terrain.collision.box((footprint.min.x+footprint.max.x)/2,(footprint.min.z+footprint.max.z)/2,
+                (footprint.max.x-footprint.min.x)/2,(footprint.max.z-footprint.min.z)/2);
         });
     }).catch(function (error) {
         console.error('Could not load the nature assets:', error);
@@ -367,6 +379,7 @@ function createForest(scene, trees) {
             var size = 5 + random() * 8;
             var boulder = shape(details, rockShape, rocks[j % rocks.length], dx, detailGround + size * .35, dz, size, size * .55, size * .8);
             boulder.rotation.y = random() * Math.PI;
+            terrain.collision.circle(dx,dz,size,'stone');
         }
     }
 
