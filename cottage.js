@@ -6,12 +6,14 @@ function createForestCottage() {
     const round = new THREE.CylinderGeometry(1,1,1,12);
     const leaf = new THREE.IcosahedronGeometry(1,0);
     const pose = new THREE.Object3D();
+    let localFrame;
     const oak = 0x684636, trim = 0x935e40, plaster = 0xf1d3a2, teal = 0x3e7066;
     function part(shape,color,x,y,z,w,h,d,angle=0,tilt=0,glow=false) {
         pose.position.set(x,y,z);
         pose.rotation.set(tilt,0,angle);
         pose.scale.set(w,h,d);
         pose.updateMatrix();
+        if (localFrame) pose.matrix.premultiply(localFrame);
         shape.faces.forEach(f=>f.color.setHex(color));
         (glow ? light : solid).merge(shape,pose.matrix);
     }
@@ -31,10 +33,12 @@ function createForestCottage() {
             box(oak,x+side*span/2,y+rise/2,z,run+2,3.8,depth+2,angle);
             for (let r=0;r<rows;r++) {
                 const t=(r+.5)/rows;
-                for(let c=0;c<columns;c++) {
+                const stagger = r%2*.5;
+                for(let c=0;c<columns+Math.ceil(stagger);c++) {
+                    const left=Math.max(0,c-stagger), right=Math.min(columns,c+1-stagger);
                     const shade=slates[(c*7+r*3+Math.floor(c/3)+side+1)%slates.length];
-                    box(shade,x+side*(span*t+1),y+rise*(1-t)+2.5,z+depth*((c+.5)/columns-.5),
-                        run/rows+1.4,2.4,depth/columns-.15,angle+.045*side);
+                    box(shade,x+side*(span*t+1),y+rise*(1-t)+2.5,z+depth*((left+right)/(2*columns)-.5),
+                        run/rows+1.4,2.4,depth*(right-left)/columns-.25,angle+.045*side);
                 }
             }
         }
@@ -96,6 +100,58 @@ function createForestCottage() {
     for(const y of [28,34]) box(oak,18,y,54,5,1.5,5);
     for(let i=0;i<8;i++) box(stone[i%3],34,72+i*4,-23,14+(i%2),4,13);
     box(0x665a52,34,102,-23,18,4,17);
+    // A projecting dormer breaks up the long east pitch. Build in its own gable coordinates.
+    localFrame = new THREE.Matrix4().makeRotationY(Math.PI/2);
+    localFrame.setPosition(new THREE.Vector3(36,74,13));
+    box(plaster,0,2,0,24,17,26);
+    gable(24,12,26,0,10,0);
+    roof(0,8,0,15,15,33,3,5);
+    box(oak,0,3,13.4,18,14,2);
+    box(0xffc984,0,3,15,14,10,1,0,0,true);
+    box(trim,0,3,16,1.4,11,1);
+    box(trim,0,3,16,15,1.3,1);
+    box(oak,0,-4,14,22,2,5);
+    localFrame = null;
+
+    // Irregular ivy climbs the corner and turns along the eaves above the shutters.
+    function ivy(x,y,z,i) {
+        const greens=[0x476547,0x597c50,0x73905a,0x82955b];
+        for(let j=0;j<4;j++) {
+            const a=i*2.39+j*1.7;
+            part(leaf,greens[(i+j)%4],x+3.4*Math.cos(a),y+2.6*Math.sin(a),z+.7*j,
+                2.7+j*.32,3.8,1.7,a*.6);
+        }
+    }
+    for(let i=0;i<17;i++) ivy(54-2.7*Math.sin(i*.65),8+i*3,50,i);
+    for(let i=0;i<10;i++) ivy(53-i*3.1,56-2.1*Math.sin(i*.7),50,i+17);
+    // Split firewood under a cedar lean-to, with the cut ends visible from the path.
+    for(const z of [-14,12]) box(oak,71,13,z,2.4,25,2.4);
+    for(let i=0;i<7;i++) box(i%2?trim:0x85553a,65,27,(i-3)*4.8,18,2,4.7,-.20);
+    for(let row=0;row<3;row++) {
+        for(let i=0;i<5-row;i++) {
+            const z=-12+row*2.6+i*5.2, y=4+row*4.3;
+            part(round,0x705038,65,y,z,2.8,14,2.8,Math.PI/2);
+            part(round,0xd1a071,72.2,y,z,2.4,.7,2.4,Math.PI/2);
+            part(round,0x946441,72.7,y-.25,z+.22,1,.45,1,Math.PI/2);
+        }
+    }
+    // A carved fox above the porch ties the refuge to its inhabitants.
+    part(leaf,0xcc7744,0,44,72,5.1,4.2,1.7);
+    for(const side of [-1,1]) {
+        part(leaf,0xb85f35,side*3.1,47.5,72,1.6,3,1.1,-side*.30);
+        part(leaf,0xf1d1a2,side*2,43.1,73,2.5,1.5,1);
+    }
+    part(leaf,oak,0,42.5,74,1,.8,1);
+    // A flared terracotta pot and lavender at the foot of the porch.
+    const pot = new THREE.CylinderGeometry(1,.70,1,9);
+    part(pot,0xb87552,-23,6,60,4.6,9,4.6);
+    part(round,0xcd8764,-23,10,60,5,2,5);
+    for(let i=0;i<12;i++) {
+        const a=i*2.4, h=4+(i%4);
+        const x=-23+Math.cos(a)*3,z=60+Math.sin(a)*3;
+        part(leaf,0x647750,x,10+h*.48,z,1.1,h,1.1,.28*Math.sin(a));
+        part(leaf,i%3?0x927caa:0xb39ac4,x,10+h,z,1.15,2.3,1.15);
+    }
     for(const [geometry,material] of [
         [solid,new THREE.MeshLambertMaterial({vertexColors:THREE.FaceColors,flatShading:true})],
         [light,new THREE.MeshBasicMaterial({vertexColors:THREE.FaceColors})]

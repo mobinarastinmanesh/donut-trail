@@ -78,6 +78,8 @@ function addForestLandmarks(scene, terrain) {
     scene.add(house);
     terrain.collision.box(house.position.x,house.position.z,59,49);
     terrain.collision.box(house.position.x,house.position.z+61,20,13);
+    terrain.collision.box(house.position.x+66,house.position.z-1,8,17);
+    terrain.collision.circle(house.position.x-23,house.position.z+60,5);
     terrain.atCottage = function (position) {
         const dx = Math.max(0,Math.abs(position.x-house.position.x)-59);
         const dz = Math.max(0,Math.abs(position.z-house.position.z)-49);
