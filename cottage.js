@@ -100,6 +100,30 @@ function createForestCottage() {
     for(const y of [28,34]) box(oak,18,y,54,5,1.5,5);
     for(let i=0;i<8;i++) box(stone[i%3],34,72+i*4,-23,14+(i%2),4,13);
     box(0x665a52,34,102,-23,18,4,17);
+    // A recessed diamond pane, iron strap hinges and turned porch balusters.
+    box(oak,0,33,53.1,7.3,7.3,1,Math.PI/4);
+    box(0xffcd86,0,33,54,5.4,5.4,1,Math.PI/4,0,true);
+    for(const y of [16,30]) {
+        box(0x544943,-5.7,y,53.5,4.7,.85,1.2);
+        part(leaf,0xccab75,-4.1,y,54.2,.48,.48,.4);
+    }
+    for(const x of [-17,17]) {
+        box(trim,x,19,58.4,2.1,2.1,16);
+        for(const z of [53,58,63]) {
+            part(round,trim,x,13,z,.75,9,.75);
+            part(leaf,oak,x,14,z,1.3,2,1.3);
+        }
+        box(trim,x*.85,37.3,66,2,7,2,-Math.sign(x)*.68);
+    }
+    for(let i=0;i<6;i++) {
+        const y=77+i*4.4, x=34+(i%2?2.7:-2.7);
+        box(i%2?0xa88872:0x92816e,x,y,-16.3,7.4,2.9,.85);
+    }
+    for(const x of [30,38]) {
+        part(round,0x985e46,x,106,-23,3.3,7,3.3);
+        part(round,0xb47c5e,x,110,-23,3.9,1.8,3.9);
+        part(round,0x463d36,x,111,-23,2.6,.6,2.6);
+    }
     // A projecting dormer breaks up the long east pitch. Build in its own gable coordinates.
     localFrame = new THREE.Matrix4().makeRotationY(Math.PI/2);
     localFrame.setPosition(new THREE.Vector3(36,74,13));

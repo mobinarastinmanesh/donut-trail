@@ -85,5 +85,6 @@ function addForestLandmarks(scene, terrain) {
         const dz = Math.max(0,Math.abs(position.z-house.position.z)-49);
         return Math.hypot(dx,dz)<=32;
     };
+    terrain.updateCottageYard = addCottageYard(house,terrain);
     terrain.cottageReady = Promise.resolve(true);
 }

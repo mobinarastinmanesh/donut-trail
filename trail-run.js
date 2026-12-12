@@ -359,6 +359,7 @@
                 if(el('objective').textContent!==hint)el('objective').textContent=hint;
             }
         }
+        terrain.updateCottageYard(elapsed,terrain.groundWeather.value.x);
         ambience.update(terrain.groundWeather.value.x,terrain.groundWeather.value.y);
         renderer.render(scene,camera);
     }
