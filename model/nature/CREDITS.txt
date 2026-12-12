@@ -1,0 +1,9 @@
+Low Poly Nature Pack | 1,000+ Game Assets
+Creator: Mister Cheese
+Source: https://sketchfab.com/3d-models/low-poly-nature-pack-1000-game-assets-26f3a37829f74e4a964e35aa4a2d1195
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License text: https://creativecommons.org/licenses/by/4.0/
+
+Changes: Selected 13 meshes were extracted from the source GLB into a compact
+binary and manifest. Selected trees and shrubs are scaled and positioned in
+the game. The extraction script is in tools/extract_nature.py.
