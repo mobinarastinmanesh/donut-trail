@@ -42,8 +42,10 @@ function createForestDeer(scene, terrain, trees, stones) {
         const x = loop.x + route.width*Math.cos(angle), z = loop.z + route.depth*Math.sin(angle);
         const dx = -direction*route.width*Math.sin(angle), dz = direction*route.depth*Math.cos(angle);
         const length = Math.hypot(dx,dz), fx = dx/length, fz = dz/length;
-        deer.body.x=x;
-        deer.body.z=z;
+        for(const {solid,offset} of deer.body) {
+            solid.x=x+fx*offset;
+            solid.z=z+fz*offset;
+        }
         model.position.set(x,terrain.heightAt(x,z),z);
         const rise = terrain.heightAt(x+7*fx,z+7*fz) - terrain.heightAt(x-7*fx,z-7*fz);
         model.rotation.set(-Math.atan2(rise,14),Math.atan2(dx,dz),0,'YXZ');
@@ -70,7 +72,9 @@ function createForestDeer(scene, terrain, trees, stones) {
             walk.time = i*.19;
             walk.timeScale = route.speed/(19*route.size);
             const deer = {model, loop, route, angle:1.9+i*1.23, direction:i%2 ? -1 : 1,
-                body:terrain.collision.circle(loop.x,loop.z,19*route.size,'deer'),
+                body:[[-7,5.3],[0,5.3],[7,4.7],[13,3.8],[18,3]].map(([offset,radius])=>({
+                    offset:offset*route.size,solid:terrain.collision.circle(loop.x,loop.z,radius*route.size,'deer')
+                })),
                 mixer, walk, browse, resting:false, untilChange:3+(i*1.45)%8};
             place(deer);
             herd.push(deer);
@@ -95,8 +99,8 @@ function createForestDeer(scene, terrain, trees, stones) {
                 const tangent = Math.hypot(route.width*Math.sin(angle),route.depth*Math.cos(angle));
                 deer.angle += deer.direction*route.speed*dt/tangent;
                 place(deer);
-                if (Math.hypot(deer.body.x-fox.position.x,deer.body.z-fox.position.z)<55 &&
-                    terrain.collision.overlapsFox(deer.body,fox)) {
+                if (Math.hypot(deer.model.position.x-fox.position.x,deer.model.position.z-fox.position.z)<60 &&
+                    deer.body.some(part=>terrain.collision.overlapsFox(part.solid,fox))) {
                     deer.angle=angle;
                     deer.direction*=-1;
                     place(deer);

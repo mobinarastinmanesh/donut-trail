@@ -49,7 +49,6 @@ function createForestStones(scene, terrain, trees) {
     const perch = new THREE.Vector3(sites[0][1],terrain.heightAt(sites[0][1],sites[0][2]),sites[0][2]);
     new THREE.GLTFLoader().load('model/stone/boulders.glb', asset => {
         const ray = new THREE.Raycaster();
-        const radii = new Map();
         for (const stone of stones) {
             const {variant,x,z,width,yaw} = stone;
             const rock = asset.scene.getObjectByName('Boulder_'+variant).clone();
@@ -62,14 +61,7 @@ function createForestStones(scene, terrain, trees) {
             rock.position.set(x,terrain.heightAt(x,z)-width*.12,z);
             scene.add(rock);
             terrain.habitatVisibility.add(rock,1800);
-            if (!radii.has(variant)) {
-                const vertices = rock.geometry.attributes.position;
-                let radius = 0;
-                for (let i=0;i<vertices.count;i++)
-                    radius = Math.max(radius,Math.hypot(vertices.getX(i),vertices.getZ(i)));
-                radii.set(variant,radius);
-            }
-            terrain.collision.circle(x,z,radii.get(variant)*width,'stone');
+            terrain.collision.outline(rock,'stone');
             if (x===perch.x && z===perch.z) {
                 rock.updateMatrixWorld(true);
                 ray.set(new THREE.Vector3(x,rock.position.y+2*width,z),new THREE.Vector3(0,-1,0));

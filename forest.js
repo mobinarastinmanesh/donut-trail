@@ -221,7 +221,7 @@ function createForest(scene, trees) {
             shoreStone.position.set(sx, sy + stoneSize * .2, sz);
             shoreStone.scale.set(stoneSize, stoneSize * .45, stoneSize * .75);
             shoreStone.rotation.y = random() * Math.PI;
-            terrain.collision.circle(sx,sz,stoneSize,'stone');
+            terrain.collision.outline(shoreStone,'stone');
             shoreStone.updateMatrix();
             shoreStones.merge(shoreStone.geometry, shoreStone.matrix);
         } else {
@@ -332,18 +332,9 @@ function createForest(scene, trees) {
             visual.scale.set(modelScale, modelScale, modelScale);
             visual.position.y = -bounds.min.y * modelScale;
             visual.rotation.y = random() * Math.PI * 2;
-            const vertices = asset.geometry.attributes.position;
-            if (asset.trunkRadius === undefined) {
-                let radius = 0;
-                for (let i=0;i<vertices.count;i++) {
-                    if ((vertices.getY(i)-bounds.min.y)*modelScale <= 12)
-                        radius = Math.max(radius,Math.hypot(vertices.getX(i),vertices.getZ(i)));
-                }
-                asset.trunkRadius = radius*modelScale;
-            }
-            tree.userData.trunk.radius = Math.max(3,asset.trunkRadius)*tree.scale.x;
             while (tree.children.length) tree.remove(tree.children[0]);
             tree.add(visual);
+            terrain.collision.outline(visual,'tree',bounds.min.y+12/modelScale,tree.userData.trunk);
         });
         shrubs.children.forEach(function (shrub) {
             var asset = bushes[Math.floor(random() * bushes.length)];
@@ -355,9 +346,7 @@ function createForest(scene, trees) {
             visual.position.y = -bounds.min.y * modelScale;
             visual.rotation.y = random() * Math.PI * 2;
             shrub.add(visual);
-            const footprint = new THREE.Box3().setFromObject(shrub);
-            terrain.collision.box((footprint.min.x+footprint.max.x)/2,(footprint.min.z+footprint.max.z)/2,
-                (footprint.max.x-footprint.min.x)/2,(footprint.max.z-footprint.min.z)/2);
+            terrain.collision.outline(visual,'shrub');
         });
     }).catch(function (error) {
         console.error('Could not load the nature assets:', error);
@@ -399,7 +388,7 @@ function createForest(scene, trees) {
             var size = 5 + random() * 8;
             var boulder = shape(details, rockShape, rocks[j % rocks.length], dx, detailGround + size * .35, dz, size, size * .55, size * .8);
             boulder.rotation.y = random() * Math.PI;
-            terrain.collision.circle(dx,dz,size,'stone');
+            terrain.collision.outline(boulder,'stone');
         }
     }
 

@@ -73,7 +73,7 @@ function plantForestFlowers(scene,terrain,trees,stones,clues) {
                     shrub.rotation.y=step*goldenAngle;
                     shrub.position.set(x,terrain.heightAt(x,z),z);
                     scene.add(shrub);
-                    terrain.collision.circle(x,z,radius,'shrub');
+                    terrain.collision.outline(shrub,'shrub');
                     terrain.habitatVisibility.add(shrub,750);
                 }
             }
@@ -87,7 +87,7 @@ function plantForestFlowers(scene,terrain,trees,stones,clues) {
             terrain.habitatVisibility.add(patch,750);
             for(let slot=0;slot<4;slot++){
                 const i=next++ % records.length;
-                const [name,,,,unitHeight,unitRadius]=records[i];
+                const [name,,,,unitHeight]=records[i];
                 const geometry=geometries[i];
                 const scale=(bush?11+i%5:5+i%4)/unitHeight;
                 // Each variety gets a distinct planting site, with a second stem for small flowers.
@@ -101,7 +101,7 @@ function plantForestFlowers(scene,terrain,trees,stones,clues) {
                     plant.scale.setScalar(scale);
                     plant.rotation.y=i*goldenAngle+stem;
                     patch.add(plant);
-                    if(bush)terrain.collision.circle(x,z,scale*unitRadius,'shrub');
+                    if(bush)terrain.collision.outline(plant,'shrub');
                 }
             }
         }
