@@ -17,23 +17,25 @@
     background: linear-gradient(270deg, #082923d9, #08292399 30%, transparent 62%),
                 url("texture/forest-home.jpg") left center / cover no-repeat;
 }
-.trailhead { width: min(100%, 28rem); }
+.trailhead { width: min(100%, 32rem); min-width: 0; }
 .home-series { color: #f0bf79; margin: 0; font-weight: bold; }
 .home h1 {
     font-family: "Geeza Pro", Tahoma, sans-serif;
-    font-size: clamp(4.5rem, 8.5vw, 9.5rem);
-    line-height: 1.4;
+    font-size: clamp(4rem, 6.4vw, 6.75rem);
+    line-height: 1.24;
+    white-space: nowrap;
     margin: 0;
 }
-.home-story { line-height: 1.95; font-size: 1.08rem; margin: .2rem 0 1.2rem; }
-.mission { display: flex; align-items: baseline; gap: .45rem; color: #f3dec0; }
+.home-story { max-width: 38ch; line-height: 1.95; font-size: 1.08rem; margin: .65rem 0 1.15rem; }
+.mission { display: flex; align-items: center; gap: 1.25rem; margin: 0 0 1rem; color: #f3dec0; }
 .mission strong { font-size: 1.55rem; color: #fff4d8; }
-.mission span { color: #be9d71; margin-inline: .5rem; }
+.mission span + span { padding-inline-start: 1.25rem; border-inline-start: 1px solid #e8dfbf66; }
 .home-play {
     display: inline-flex;
     align-items: center;
     justify-content: space-between;
     gap: 3rem;
+    min-width: min(100%, 15rem);
     background: #ffcd7c;
     color: #20352d;
     font-weight: bold;
@@ -58,6 +60,8 @@
         background-position: left 60%;
     }
     .trailhead { padding: 0 1.5rem; margin: -.5rem auto 0; }
-    .home h1 { font-size: 4.25rem; line-height: 1.22; }
+    .home h1 { font-size: clamp(2.8rem, 12vw, 4.25rem); }
+    .home-play { display: flex; width: 100%; }
+    .home-info summary { min-height: 44px; }
     .home-story { margin: .6rem 0; }
 }
