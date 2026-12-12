@@ -73,39 +73,15 @@ function addForestLandmarks(scene, terrain) {
         terrain.collision.box(bridge.x+side*(bridge.halfWidth-1),bridge.z,2.05,bridge.halfLength+2.05);
     }
 
-    // Load only the cottage from the original diorama on mobile.
-    terrain.cottageReady = fetch('model/diorama/cottage.json').then(function(response) {
-        if (!response.ok) throw new Error('HTTP '+response.status);
-        return response.json();
-    }).then(function(data) {
-        var files = {
-            houseunique_01_sf: 'T_houseunique_BC_01.png', houseUnique02_01_sf: 'T_houseunique2_BC_01.png',
-            houseroof1_01_sf: 'T_Houseroof1_BC_01.jpeg', Houseroof_01_sf: 'T_Houseroof_BC_01.jpeg',
-            Housewall_01_sf: 'T_housewall_BC_01.png', gutterandside_01_sg1: 'T_gutterandsides_BC_01.png',
-            chimney_01_sf: 'T_Chimney_BC_01.png', Bush01_sf: 'T_bushes_BC_01.png', bushes1_01_sf: 'T_bushes1_BC_01.png'
-        };
-        var textures = new THREE.TextureLoader().setPath('model/diorama/');
-        var materials = data.materialNames.map(function (name) {
-            var copy = new THREE.MeshLambertMaterial({color: 0xffffff, side: THREE.DoubleSide});
-            if (files[name]) copy.map = textures.load(files[name]);
-            else copy.color.set(0x9b8c76);
-            if (/bush/i.test(name)) { copy.transparent = true; copy.alphaTest = .5; }
-            return copy;
-        });
-        var geometry = new THREE.BufferGeometryLoader().parse(data);
-        geometry.computeBoundingBox();
-        var size = geometry.boundingBox.getSize(new THREE.Vector3());
-        var house = new THREE.Mesh(geometry, materials);
-        house.position.set(-185,terrain.heightAt(-185,-210),-210);
-        house.castShadow = house.receiveShadow = true;
-        house.name = 'forest-house';
-        scene.add(house);
-        terrain.collision.box(house.position.x,house.position.z,size.x/2,size.z/2);
-        terrain.atCottage = function (position) {
-            const dx = Math.max(0, Math.abs(position.x-house.position.x)-size.x/2);
-            const dz = Math.max(0, Math.abs(position.z-house.position.z)-size.z/2);
-            return Math.hypot(dx,dz) <= 32;
-        };
-        return true;
-    }).catch(function (error) { console.error('Could not load the forest house:', error); return false; });
+    const house = createForestCottage();
+    house.position.set(-185,terrain.heightAt(-185,-210),-210);
+    scene.add(house);
+    terrain.collision.box(house.position.x,house.position.z,59,49);
+    terrain.collision.box(house.position.x,house.position.z+61,20,13);
+    terrain.atCottage = function (position) {
+        const dx = Math.max(0,Math.abs(position.x-house.position.x)-59);
+        const dz = Math.max(0,Math.abs(position.z-house.position.z)-49);
+        return Math.hypot(dx,dz)<=32;
+    };
+    terrain.cottageReady = Promise.resolve(true);
 }
