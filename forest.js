@@ -69,6 +69,19 @@ function createForestTerrain() {
 function createForest(scene, trees) {
     var terrain = createForestTerrain();
     terrain.collision = createForestCollision();
+    const fork = terrain.fork = {start:terrain.bridge.z-terrain.bridge.halfLength-85, length:540, bend:190, halfWidth:32};
+    fork.middle = fork.start - fork.length/2;
+    fork.center = function(z) {
+        const progress = THREE.Math.clamp((fork.start-z)/fork.length,0,1);
+        return pathCenter(z)-fork.bend*Math.sin(Math.PI*progress);
+    };
+    fork.contains = function(x,z,margin=0) {
+        return z<=fork.start+margin && z>=fork.start-fork.length-margin &&
+            Math.abs(x-fork.center(z))<=fork.halfWidth+margin;
+    };
+    fork.sheltered = function(x,z) {
+        return fork.contains(x,z) && pathCenter(z)-fork.center(z)>80;
+    };
     var groundY = terrain.base;
     var seed = 1937;
     function random() {
@@ -90,12 +103,13 @@ function createForest(scene, trees) {
     // trail mesh competes with the grass in the depth buffer and flickers.
     grass.onBeforeCompile = function (shader) {
         shader.uniforms.groundWeather = terrain.groundWeather;
+        shader.uniforms.forkShape = {value:new THREE.Vector4(fork.start,fork.length,fork.bend,fork.halfWidth)};
         shader.uniforms.forestSoil = {value: soilTexture};
         shader.vertexShader = 'varying float vGroundHeight; varying vec2 vForestGround;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>',
             '#include <begin_vertex>\n vForestGround = vec2(position.x, -position.y); vGroundHeight = position.z;'
         );
-        shader.fragmentShader = 'uniform vec2 groundWeather;\nuniform sampler2D forestSoil;\nvarying float vGroundHeight; varying vec2 vForestGround;\n' + shader.fragmentShader.replace(
+        shader.fragmentShader = 'uniform vec4 forkShape;\nuniform vec2 groundWeather;\nuniform sampler2D forestSoil;\nvarying float vGroundHeight; varying vec2 vForestGround;\n' + shader.fragmentShader.replace(
             '#include <map_fragment>',
             [
                 '#include <map_fragment>',
@@ -103,7 +117,13 @@ function createForest(scene, trees) {
                 'float trailHalfWidth = 58.0 + 9.0 * sin(vForestGround.y / 170.0) + 5.0 * sin(vForestGround.y / 73.0);',
                 'float trailDistance = abs(vForestGround.x - trailCenter) / trailHalfWidth;',
                 'float trailBlend = 1.0 - smoothstep(0.44, 1.0, trailDistance);',
-                'vec2 trailUV = vec2(0.5 + (vForestGround.x - trailCenter) / (2.0 * trailHalfWidth), (vForestGround.y + 3200.0) / 150.0);',
+                'float forkT = clamp((forkShape.x-vForestGround.y)/forkShape.y,0.,1.);',
+                'float forkX = trailCenter-forkShape.z*sin(forkT*3.14159265);',
+                'float footpath = 1.-smoothstep(.38,1.,abs(vForestGround.x-forkX)/forkShape.w);',
+                'footpath *= .72*step(.001,forkT)*step(forkT,.999);',
+                'float across = footpath>trailBlend ? (vForestGround.x-forkX)/forkShape.w : (vForestGround.x-trailCenter)/trailHalfWidth;',
+                'trailBlend = max(trailBlend,footpath);',
+                'vec2 trailUV = vec2(0.5 + 0.5*across, (vForestGround.y + 3200.0) / 150.0);',
                 'vec4 soilTexel = mapTexelToLinear(texture2D(forestSoil, trailUV));',
                 'diffuseColor.rgb = mix(diffuseColor.rgb, soilTexel.rgb * vec3(0.906, 0.847, 0.741), trailBlend);',
                 'diffuseColor.rgb *= mix(vec3(1.),vec3(.69,.75,.78),groundWeather.x);',
@@ -228,7 +248,7 @@ function createForest(scene, trees) {
         return 58 + 9 * Math.sin(z / 170) + 5 * Math.sin(z / 73);
     }
     function nearPath(x, z, margin) {
-        return Math.abs(x - pathCenter(z)) < pathHalfWidth(z) + margin;
+        return Math.abs(x - pathCenter(z)) < pathHalfWidth(z) + margin || fork.contains(x,z,margin);
     }
 
     function nearHouse(x, z, margin) { return Math.abs(x + 185) < 90 + margin && Math.abs(z + 210) < 90 + margin; }
@@ -389,7 +409,7 @@ function createForest(scene, trees) {
             if (Math.abs(edge) < 70 || random() < .18) return;
             var sz = edge + (random() - .5) * 28;
             var sx = pathCenter(sz) + side * (pathHalfWidth(sz) + 20 + random() * 55);
-            if ((terrain.isWaterArea(sx, sz) || nearHouse(sx, sz, 0))) return;
+            if (terrain.isWaterArea(sx, sz) || nearHouse(sx, sz, 0) || fork.contains(sx,sz,45)) return;
             var shrub = new THREE.Group();
             shrub.position.set(sx, terrain.heightAt(sx, sz), sz);
             shrubs.add(shrub);

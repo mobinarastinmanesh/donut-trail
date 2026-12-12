@@ -46,7 +46,7 @@ function plantForestFlowers(scene,terrain,trees,stones) {
         for(let attempt=0;attempt<48;attempt++){
             const angle=phase+attempt*goldenAngle, distance=24*Math.sqrt(attempt);
             const px=x+Math.cos(angle)*distance, pz=z+Math.sin(angle)*distance;
-            if(Math.max(Math.abs(px),Math.abs(pz))>terrain.size/2-60 || !safe(px,pz,27))continue;
+            if(Math.max(Math.abs(px),Math.abs(pz))>terrain.size/2-60 || terrain.fork.contains(px,pz,52) || !safe(px,pz,27))continue;
             if(stones.hideouts.some(site=>Math.hypot(site.x-px,site.z-pz)<48))continue;
             sites.push({x:px,z:pz});
             break;
@@ -57,6 +57,26 @@ function plantForestFlowers(scene,terrain,trees,stones) {
         const [records,buffer]=await Promise.all([read(path+'.json','json'),read(path+'.deflate','binary')]);
         const bush=family==='shrub_azalea';
         const geometries=records.map(([,offset,count,indexCount])=>unpack(buffer,offset,count,indexCount));
+        if(bush){
+            // Flowering thickets mark the winding lane, with open gaps to enter and leave it.
+            for(let step=2;step<=18;step++){
+                const z=terrain.fork.start-terrain.fork.length*step/20;
+                for(const side of [-1,1]){
+                    const x=terrain.fork.center(z)+side*(56+5*Math.sin(step));
+                    const i=(step*3+(side+1))%records.length;
+                    const scale=(16+step%5)/records[i][4], radius=scale*records[i][5];
+                    if(!safe(x,z,radius+4) || stones.hideouts.some(site=>Math.hypot(site.x-x,site.z-z)<35))continue;
+                    const shrub=new THREE.Mesh(geometries[i],material);
+                    shrub.name='azalea-thicket';
+                    shrub.scale.setScalar(scale);
+                    shrub.rotation.y=step*goldenAngle;
+                    shrub.position.set(x,terrain.heightAt(x,z),z);
+                    scene.add(shrub);
+                    terrain.collision.circle(x,z,radius,'shrub');
+                    terrain.habitatVisibility.add(shrub,750);
+                }
+            }
+        }
         let next=0;
         for(let siteIndex=familyIndex;siteIndex<sites.length;siteIndex+=families.length){
             const center=sites[siteIndex], patch=new THREE.Group();

@@ -83,8 +83,8 @@
     [-65,65].forEach((offset,i)=>plantDonut(terrain.bridge.x,terrain.bridge.z+offset,i));
     // Offsets keep the pickups inside the clearing that the forest reserves for the trail.
     const farBankRoute=[
-        [-560,-35],[-750,52],[-980,-56],[-1200,43],[-1460,-52],
-        [-1710,49],[-1940,-46,3],[-2170,48],[-2370,-54],[-2550,38],[-2730,-32]
+        [-560,-35],[terrain.fork.middle,0,3],[-980,-56],[-1200,43],[-1460,-52],
+        [-1710,49],[-1940,-46],[-2170,48],[-2370,-54],[-2550,38],[-2730,-32]
     ];
     farBankRoute.forEach(([z,offset,value],i)=>plantDonut(terrain.pathCenter(z)+offset,z,i,value));
 
@@ -108,7 +108,7 @@
         return new THREE.BufferGeometry().fromGeometry(cone);
     }
     const coneShape=pineconeGeometry();
-    const rollingCones=[{z:-750,phase:.4,speed:1.55},{z:-1940,phase:2.5,speed:1.95}];
+    const rollingCones=[{z:-1120,phase:.4,speed:1.55},{z:-1940,phase:2.5,speed:1.95}];
     for(const cone of rollingCones){
         cone.mesh=new THREE.Mesh(coneShape,icing);
         cone.footprint=terrain.collision.circle(0,cone.z,13,'cone');
@@ -272,6 +272,7 @@
         camera.position.copy(look).addScaledVector(back,cameraDistance);
         camera.lookAt(look);
     }
+    let forkSeen=false;
     function frame(){
         requestAnimationFrame(frame);
         const actual=clock.getDelta(), dt=Math.min(.1,actual);
@@ -308,6 +309,10 @@
                 }
             }
             checkObstacles(motion);if(!finished)checkPickups();
+            if(!forkSeen && terrain.onBridge(fox.position.x,fox.position.z) && fox.position.z<terrain.bridge.z){
+                forkSeen=true;
+                announce('Flowers hide you. The wolf guards the honey donut.',4500);
+            }
             if(!finished && wolfEvent!=='caught'){
                 if(!wasFollowing && kit.following)announce('Together again! Head back across the bridge.',2600);
                 else if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);

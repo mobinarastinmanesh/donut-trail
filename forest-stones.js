@@ -22,6 +22,7 @@ function createForestStones(scene, terrain, trees) {
     });
     const stones = [];
     for (const [variant, x, z, width, yaw] of sites) {
+        if (terrain.fork.contains(x,z,width*.6+20)) continue;
         if (trees.children.some(t => Math.hypot(x-t.position.x,z-t.position.z) < width*.48+10*t.scale.x)) continue;
         stones.push({variant,x,z,width,yaw});
     }
@@ -35,7 +36,8 @@ function createForestStones(scene, terrain, trees) {
                 const dx=x-terrain.bridge.x, dz=z-(terrain.bridge.z-terrain.bridge.halfLength);
                 const distance=Math.hypot(dx,dz), width=57;
                 const denX=x+dx/distance*48, denZ=z+dz/distance*48;
-                if(terrain.isWaterArea(x,z)||terrain.isWaterArea(denX,denZ)||
+                if(terrain.fork.contains(x,z,55)||terrain.fork.contains(denX,denZ,20)||
+                    terrain.isWaterArea(x,z)||terrain.isWaterArea(denX,denZ)||
                     !terrain.collision.clearGround(x,z,38)||!terrain.collision.clearGround(denX,denZ,35)||
                     blocks(x,z,38)||blocks(denX,denZ,35))continue;
                 hideouts.push({x:denX,z:denZ,rockX:x,rockZ:z});

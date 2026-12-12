@@ -23,21 +23,24 @@ function createForestWolf(scene, terrain) {
         console.warn('Using the fallback wolf:', error);
         animate=createFallbackWolf(wolf);
     });
-    const denZ = -1800, denX = terrain.pathCenter(denZ);
+    const denZ = terrain.fork.middle, denX = terrain.pathCenter(denZ);
     wolf.position.set(denX, terrain.heightAt(denX, denZ), denZ);
     scene.add(wolf);
     let state = 'patrol', patrolSide = 1, armed = true;
 
+    let timeInCover=0;
     function update(dt, player) {
         if (!animate) return;
         const pos = wolf.position;
         const gap = Math.hypot(player.x-pos.x, player.z-pos.z);
         const inside = Math.abs(player.x-terrain.pathCenter(player.z)) < 85
             && Math.abs(player.z-denZ) < 400;
+        const sheltered=terrain.fork.sheltered(player.x,player.z);
+        timeInCover=state==='chase' && sheltered && gap>40 ? timeInCover+dt : 0;
         if (gap > 145) armed = true;
         let event;
         if (state === 'chase') {
-            if (gap > 335 || Math.hypot(player.x-denX, player.z-denZ) > 1050) {
+            if (timeInCover >= 1.2 || gap > 335 || Math.hypot(player.x-denX, player.z-denZ) > 1050) {
                 state = 'return';
                 event = 'escaped';
             } else if (gap < 22) {
@@ -45,7 +48,7 @@ function createForestWolf(scene, terrain) {
                 armed = false;
                 event = 'caught';
             }
-        } else if (state === 'patrol' && armed && inside && gap < 140) {
+        } else if (state === 'patrol' && armed && !sheltered && inside && gap < 140) {
             state = 'chase';
             event = 'spotted';
         }
