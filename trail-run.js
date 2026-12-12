@@ -14,7 +14,7 @@
     const pressed = new Set(), touch = new Map();
     const wheel = createSteeringWheel(el('wheel'),unlockAudio);
     function releaseControls(){
-        pressed.clear();touch.clear();wheel.reset();
+        pressed.clear();resetPedals();wheel.reset();
     }
     const clock = new THREE.Clock();
     let elapsed=0, score=0, health=4, lastHit=-5, paused=false, finished=false, previousTime=-1, notice;
@@ -172,16 +172,17 @@
         }
         location.href='game_over.html?'+new URLSearchParams({reason,score,elapsed:seconds});
     }
-    function setPaused(value){
+    function setPaused(value, focusButton=false){
         if(finished||!fox.userData.ready||!kitLoaded)return;
         paused=value;releaseControls();clock.getDelta();
         el('break').hidden=!value;el('pause').hidden=value;
-        if(value){ambience.pause();el('resume').focus();}else{unlockAudio();el('pause').focus();}
+        if(value)ambience.pause();else unlockAudio();
+        if(focusButton)el(value?'resume':'pause').focus();
     }
-    el('pause').onclick=()=>setPaused(true);el('resume').onclick=()=>setPaused(false);
+    el('pause').onclick=e=>setPaused(true,e.detail===0);el('resume').onclick=e=>setPaused(false,e.detail===0);
     const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
     window.addEventListener('keydown',e=>{
-        if(e.key==='Escape'&&!e.repeat)setPaused(!paused);
+        if(e.key==='Escape'&&!e.repeat)setPaused(!paused,true);
         if(e.key==='Shift'&&!paused)pressed.add('Shift');
         if(arrows.includes(e.key)){e.preventDefault();if(!paused){pressed.add(e.key);unlockAudio();}}
     });
@@ -189,11 +190,24 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseControls();ambience.pause();setPaused(true);}});
     window.addEventListener('blur',releaseControls);
     window.addEventListener('orientationchange',releaseControls);
-    document.querySelectorAll('[data-key]').forEach(button=>{
-        button.onpointerdown=e=>{if(paused||finished)return;button.setPointerCapture(e.pointerId);touch.set(e.pointerId,button.dataset.key);unlockAudio();};
-        button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touch.delete(e.pointerId);
-    });
-    function held(key){return pressed.has(key)||Array.from(touch.values()).includes(key);}
+    const pedals=document.querySelector('.pedals');
+    const pedalButtons=Array.from(pedals.querySelectorAll('[data-key]'));
+    function updatePedal(id,button){
+        if(touch.get(id)===button)return;
+        if(button)touch.set(id,button);else touch.delete(id);
+        for(const pedal of pedalButtons)pedal.classList.toggle('held',Array.from(touch.values()).includes(pedal));
+    }
+    const resetPedals=bindTrailContacts(pedals,(id,point)=>{
+        if(paused||finished)return;
+        const button=point.target.closest('[data-key]');
+        if(button){updatePedal(id,button);unlockAudio();}
+    },(id,point)=>{
+        if(paused||finished)return;
+        const node=document.elementFromPoint(point.clientX,point.clientY);
+        updatePedal(id,node && pedals.contains(node) ? node.closest('[data-key]') : null);
+    },id=>updatePedal(id,null));
+    window.addEventListener('pagehide',releaseControls);
+    function held(key){return pressed.has(key)||Array.from(touch.values()).some(button=>button.dataset.key===key);}
     let pressingTree=false;
     function checkObstacles(motion){
         const struckTree=motion.tree && !pressingTree;
