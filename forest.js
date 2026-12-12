@@ -30,7 +30,7 @@ function createForestTerrain() {
         const ridge=.5+.5*Math.sin((x+.38*z)/175+.8*Math.sin(z/260));
         const roll=.5+.5*Math.cos((z-.27*x)/115+1.1*Math.sin(x/210));
         const hummock=Math.sin(x/67+z/95)*Math.cos(z/72);
-        land+=shore*yard*landing*(59*ridge*roll + 19*Math.sin((x-z)/310) + 7*hummock);
+        land+=shore*yard*landing*(26*ridge*roll + 8*Math.sin((x-z)/310) + 3*hummock);
         var bank = smoothstep(.78, 1.25, lakeRatio(x, z));
         var lakeLand = (lake.waterY - 18) * (1 - bank) + land * bank;
         var riverBank = smoothstep(25, 68, Math.abs(z - riverCenter(x)));
