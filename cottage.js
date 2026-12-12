@@ -61,13 +61,52 @@ function createForestCottage() {
     const stone = [0x999385,0x86877d,0xac9f87];
     for(let i=0;i<9;i++) box(stone[i%3],(i-4)*13,5,49,12.4,8,2.5);
     // Warm glass is unlit so the refuge stays legible at night.
+    const occupiedWindows=[];
+    function occupiedPane(x,y,z,side) {
+        const canvas=document.createElement('canvas');
+        canvas.width=96; canvas.height=120;
+        const ctx=canvas.getContext('2d');
+        const glow=ctx.createRadialGradient(68,76,3,44,55,90);
+        glow.addColorStop(0,'#ffe9a8');glow.addColorStop(1,'#e7a258');
+        const texture=new THREE.CanvasTexture(canvas);
+        texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
+        const pane=new THREE.Mesh(new THREE.PlaneBufferGeometry(15.5,19),
+            new THREE.MeshBasicMaterial({map:texture}));
+        pane.rotation.y=side?Math.PI/2:0;
+        pane.position.set(x+(side?2.36:0),y,z+(side?0:2.36));
+        house.add(pane);
+        function oval(cx,cy,rx,ry,angle=0) {
+            ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,angle,0,Math.PI*2);ctx.fill();
+        }
+        occupiedWindows.push(t=>{
+            ctx.fillStyle=glow;ctx.fillRect(0,0,96,120);
+            ctx.save();
+            const stride=Math.sin(3*t), across=Math.sin(.39*t);
+            ctx.translate(side?57+3*Math.sin(.85*t):47+78*across,side?81:76+1.6*stride*stride);
+            ctx.scale(side?-1:Math.cos(.39*t)>=0?1:-1,1);
+            ctx.fillStyle=ctx.strokeStyle='#8c5c43';ctx.lineCap='round';
+            oval(0,-29,9,12,-.1);oval(7,-27,4,3);
+            if(side)oval(-8,-33,5,5);
+            oval(-1,-16,4.5,8);oval(-2,1,11,21,-.08);
+            ctx.lineWidth=7;
+            function limb(x,y,ex,ey,hx,hy) {
+                ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.lineTo(hx,hy);ctx.stroke();
+            }
+            const reach=side?Math.sin(1.25*t):stride;
+            limb(1,-10,7,3,side?19+3*reach:8+8*reach,side?-1-8*reach:14);
+            limb(-5,17,-5-4*stride,30,-5-(side?2:10)*stride,53);
+            limb(1,17,1+4*stride,30,1+(side?2:10)*stride,53);
+            ctx.restore();texture.needsUpdate=true;
+        });
+    }
     function windowBay(x,y,z,side) {
         function frame(color,dx,dy,dz,w,h,d,glow=false) {
             if(side) part(cube,color,x+dz,y+dy,z-dx,d,h,w,0,0,glow);
             else part(cube,color,x+dx,y+dy,z+dz,w,h,d,0,0,glow);
         }
         frame(oak,0,0,0,19,23,3);
-        frame(0xffc777,0,0,1.8,15.5,19,1,true);
+        if((side && z>0) || (!side && x>0)) occupiedPane(x,y,z,side);
+        else frame(0xffc777,0,0,1.8,15.5,19,1,true);
         frame(trim,0,0,2.7,1.5,20,1);
         frame(trim,0,1,2.7,16,1.5,1);
         for(const s of [-1,1]) {
@@ -184,6 +223,14 @@ function createForestCottage() {
         mesh.castShadow=mesh.receiveShadow=geometry===solid;
         house.add(mesh);
     }
+    let lastFrame=-1;
+    house.userData.updateWindows=t=>{
+        const frame=Math.floor(t*12);
+        if(frame===lastFrame)return;
+        lastFrame=frame;
+        for(const draw of occupiedWindows)draw(t);
+    };
+    house.userData.updateWindows(0);
     house.name='forest-house';
     return house;
 }
