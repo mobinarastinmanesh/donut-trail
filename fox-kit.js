@@ -25,6 +25,8 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
     scene.add(cub);
     const actions = {};
     const earTilt = {value:new THREE.Vector3()};
+    const headTurn={value:0};
+    let alertArmed=true, glance=0;
     const listeningPose = new THREE.Vector3();
     let mixer, currentAction, following = false, frightened = false, fearPose = 0, tremble = 0;
     new THREE.GLTFLoader().load('model/fox-kit/cub.glb', asset => {
@@ -34,11 +36,14 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
             // The cub uses whole-body morph clips. Layer the ear pose above those clips.
             mesh.material.onBeforeCompile = shader => {
                 shader.uniforms.earTilt=earTilt;
-                shader.vertexShader='uniform vec3 earTilt;\n'+shader.vertexShader.replace(
+                shader.uniforms.headTurn=headTurn;
+                shader.vertexShader='uniform float headTurn; uniform vec3 earTilt;\n'+shader.vertexShader.replace(
                     '#include <morphtarget_vertex>',
                     '#include <morphtarget_vertex>\n' +
                     'float earTip=smoothstep(13.45,16.3,position.y)*smoothstep(1.0,2.1,abs(position.x));\n' +
-                    'transformed+=earTilt*earTip;'
+                    'transformed+=earTilt*earTip;\n'+
+                    'float a=headTurn*smoothstep(1.,6.,position.z)*smoothstep(6.,10.,position.y);\n'+
+                    'vec2 neck=transformed.xz-vec2(0.,3.); transformed.xz=vec2(cos(a)*neck.x+sin(a)*neck.y,-sin(a)*neck.x+cos(a)*neck.y)+vec2(0.,3.);'
                 );
             };
             mesh.material.map.encoding = THREE.LinearEncoding;
@@ -173,6 +178,10 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
         if (!mixer || dt <= 0) return;
         const wasFrightened = frightened;
         const wolfDistance = Math.hypot(wolfPosition.x - cub.position.x, wolfPosition.z - cub.position.z);
+        if(wolfDistance>425)alertArmed=true;
+        const earlyWarning=following && alertArmed && !wolfChasing && wolfDistance<360;
+        if(earlyWarning){alertArmed=false;glance=1.35;}
+        glance=Math.max(0,glance-dt);
         frightened = wolfChasing || wolfDistance < (wasFrightened ? 245 : 170);
         if(!following){
             const dx=mother.position.x-cub.position.x, dz=mother.position.z-cub.position.z;
@@ -209,15 +218,19 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
             THREE.Math.clamp(speed / (name === 'Walk' ? 23 : 88), .72, 1.9));
         mixer.update(dt);
         listeningPose.set(0,0,0);
-        if(following && wolfAlert && wolfDistance<335){
+        let lookAngle=0;
+        if(following && (glance>0 || (wolfAlert && wolfDistance<335))){
             const bearing=Math.atan2(wolfPosition.x-cub.position.x,wolfPosition.z-cub.position.z)-cub.rotation.y;
+            lookAngle=THREE.Math.clamp(Math.atan2(Math.sin(bearing),Math.cos(bearing)),-1,1);
             listeningPose.set(1.9*Math.sin(bearing),1.35,1.9*Math.cos(bearing));
         }
+        headTurn.value+=(lookAngle-headTurn.value)*(1-Math.exp(-9*dt));
         earTilt.value.lerp(listeningPose,1-Math.exp(-9*dt));
         fearPose += ((frightened ? 1 : 0) - fearPose) * (1 - Math.exp(-10 * dt));
         tremble += dt * 30;
         cub.scale.y = 1 - .10 * fearPose;
         cub.rotation.z = Math.sin(tremble) * .023 * fearPose;
+        if(earlyWarning)return 'warning';
         if (frightened && following && (!wasFrightened || found)) return 'frightened';
         if (found) return 'found';
     }
@@ -236,5 +249,27 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
         cub.rotation.y = mother.rotation.y + Math.PI;
         append(mother.position.x, mother.position.z);
     }
-    return {update, returnToBank, get following() { return following; }, position: cub.position};
+    function nuzzle(dt,mother){
+        const c=Math.cos(mother.rotation.y),s=Math.sin(mother.rotation.y);
+        const side=(cub.position.x-mother.position.x)*c-(cub.position.z-mother.position.z)*s<0?-1:1;
+        for(const flank of [side,-side]){
+            const x=mother.position.x+flank*10*c-4*s,z=mother.position.z-flank*10*s-4*c;
+            if(!clearFlank(x,z))continue;
+            const blend=1-Math.exp(-5*dt);
+            const nx=cub.position.x+(x-cub.position.x)*blend,nz=cub.position.z+(z-cub.position.z)*blend;
+            if(clearFlank(nx,nz))cub.position.set(nx,terrain.walkingHeight(nx,nz),nz);
+            break;
+        }
+        turn(mother.position.x-cub.position.x,mother.position.z-cub.position.z,dt);
+        if(currentAction!==actions.Idle){
+            actions.Idle.reset().play();
+            if(currentAction)currentAction.crossFadeTo(actions.Idle,.16,false);
+            currentAction=actions.Idle;
+        }
+        headTurn.value*=Math.exp(-8*dt);
+        earTilt.value.multiplyScalar(Math.exp(-8*dt));
+        cub.scale.y=1;cub.rotation.z*=Math.exp(-8*dt);
+        mixer.update(dt);
+    }
+    return {update, nuzzle, returnToBank, get following() { return following; }, position: cub.position};
 }

@@ -249,6 +249,14 @@
     let cameraDistance=163, chaseBlend=0;
     function framePlayers(dt){
         const ease=1-Math.exp(-5*dt);
+        if(homecoming!==null){
+            look.copy(fox.position).lerp(kit.position,.45);
+            look.y+=11;
+            back.set(32,32,89).add(look);
+            camera.position.lerp(back,ease);
+            camera.lookAt(look);
+            return;
+        }
         chaseBlend+=((wolf.chasing?1:0)-chaseBlend)*ease;
         const yaw=fox.rotation.y+.65*chaseBlend;
         back.set(Math.sin(yaw),.36+.14*chaseBlend,Math.cos(yaw)).normalize();
@@ -274,11 +282,16 @@
         camera.position.copy(look).addScaledVector(back,cameraDistance);
         camera.lookAt(look);
     }
-    let forkSeen=false;
+    let forkSeen=false, homecoming=null;
     function frame(){
         requestAnimationFrame(frame);
         const actual=clock.getDelta(), dt=Math.min(.1,actual);
-        if(roundReady&&!paused&&!finished){
+        if(homecoming!==null && !paused && !finished){
+            homecoming+=actual;
+            kit.nuzzle(dt,fox);
+            animatePlayerFox(fox,dt,false,false,false);
+            if(homecoming>=2){end('home');return;}
+        }else if(roundReady&&!paused&&!finished){
             elapsed=Math.min(limit,elapsed+actual);
             const left=Math.ceil(limit-elapsed);
             if(left!==previousTime){el('time').textContent=digits.format(left)+' s';el('time').classList.toggle('urgent',left<=10);previousTime=left;}
@@ -317,13 +330,21 @@
             }
             if(!finished && wolfEvent!=='caught'){
                 if(!wasFollowing && kit.following)announce('Together again! Head back across the bridge.',2600);
+                else if(kitEvent==='warning'){
+                    ambience.cubWhine();
+                    announce('Your cub hears the wolf. The flowers offer cover.',3000);
+                }
                 else if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);
             }
             if(!finished && kit.following){
                 const atHome=terrain.atCottage(fox.position);
-                if(atHome && terrain.atCottage(kit.position)){end('home');return;}
-                const objective=atHome?'Wait for your cub':'Bring your cub to the cottage';
-                if(el('objective').textContent!==objective)el('objective').textContent=objective;
+                if(atHome && terrain.atCottage(kit.position)){
+                    homecoming=0;releaseControls();chaseAlert.hidden=true;
+                    el('feedback').hidden=true;
+                    el('objective').textContent='Safe at home';
+                }
+                const objective=atHome?'Wait for your cub':'Bring your cub to the porch';
+                if(homecoming===null && el('objective').textContent!==objective)el('objective').textContent=objective;
                 // Falling on the way back returns the pair to the bank they came from.
                 const riverOffset=fox.position.z-terrain.riverCenter(fox.position.x);
                 if(Math.abs(riverOffset)>85){
@@ -341,7 +362,8 @@
         }
         framePlayers(paused?0:dt);
         terrain.habitatVisibility.update(dt,camera.position);
-        updateAtmosphere(elapsed,fox.position,camera);
+        const visualTime=elapsed+(homecoming || 0);
+        const darkness=updateAtmosphere(visualTime,fox.position,camera);
         if(roundReady && !finished){
             clues.update(elapsed,fox.position);
             if(!kit.following){
@@ -349,7 +371,7 @@
                 if(el('objective').textContent!==hint)el('objective').textContent=hint;
             }
         }
-        terrain.updateCottageYard(elapsed,terrain.groundWeather.value.x);
+        terrain.updateCottageYard(visualTime,terrain.groundWeather.value.x,darkness);
         ambience.update(terrain.groundWeather.value.x,terrain.groundWeather.value.y);
         renderer.render(scene,camera);
     }

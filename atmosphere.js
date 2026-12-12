@@ -100,6 +100,7 @@ function createForestAtmosphere(scene, renderer, groundWeather) {
         groundWeather.value.set(wet,frost);
         rain(seconds,camera,wet);
         snow(seconds,camera,frost);
+        return Math.max(night,.78*wet,.44*frost);
     };
 }
 

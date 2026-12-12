@@ -80,13 +80,41 @@ function addForestLandmarks(scene, terrain) {
     terrain.collision.box(house.position.x,house.position.z+61,20,13);
     terrain.collision.box(house.position.x+66,house.position.z-1,8,17);
     terrain.collision.circle(house.position.x-23,house.position.z+60,5);
-    terrain.atCottage = function (position) {
-        const dx = Math.max(0,Math.abs(position.x-house.position.x)-59);
-        const dz = Math.max(0,Math.abs(position.z-house.position.z)-49);
-        return Math.hypot(dx,dz)<=32;
-    };
+    // The safe zone spans the porch steps and the open ground immediately in front.
+    terrain.atCottage = p => Math.abs(p.x-house.position.x)<=36 &&
+        p.z>=house.position.z+65 && p.z<=house.position.z+108;
+
+    const glass=new THREE.MeshBasicMaterial({color:0xffdc92});
+    const iron=new THREE.MeshLambertMaterial({color:0x534536});
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=32;
+    const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(16,16,0,16,16,16);
+    fade.addColorStop(0,'rgba(255,215,140,.9)');fade.addColorStop(.22,'rgba(255,177,82,.35)');
+    fade.addColorStop(1,'rgba(255,177,82,0)');ctx.fillStyle=fade;ctx.fillRect(0,0,32,32);
+    const halo=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,
+        blending:THREE.AdditiveBlending});
+    function lantern(x,y,z){
+        const group=new THREE.Group();
+        group.position.set(x,y,z);scene.add(group);
+        const bulb=new THREE.Mesh(new THREE.CylinderGeometry(2.1,1.7,5,6),glass);
+        const hood=new THREE.Mesh(new THREE.ConeGeometry(3.2,2.4,6),iron);
+        hood.position.y=3.5;
+        group.add(bulb,hood);
+        const bloom=new THREE.Sprite(halo);bloom.scale.setScalar(22);group.add(bloom);
+        const base=new THREE.Mesh(new THREE.CylinderGeometry(2.2,1.9,1,6),iron);
+        base.position.y=-2.9;group.add(base);
+        const light=new THREE.PointLight(0xffad59,1,73,2);
+        light.position.y=1;group.add(light);
+        return light;
+    }
+    const bank=bridge.z-bridge.halfLength;
+    const bridgeLamp=lantern(bridge.x+bridge.halfWidth-1,bridge.deckHeight(bank)+20,bank);
+    const porchLamp=lantern(house.position.x-17,house.position.y+34,house.position.z+66);
     const animateYard=addCottageYard(house,terrain);
-    terrain.updateCottageYard=(time,wet)=>{
+    terrain.updateCottageYard=(time,wet,darkness)=>{
+        halo.opacity=.12+.76*darkness;
+        bridgeLamp.intensity=.22+2.7*darkness;
+        porchLamp.intensity=.28+3.1*darkness;
         animateYard(time,wet);
         house.userData.updateWindows(time);
     };
