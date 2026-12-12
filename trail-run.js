@@ -17,7 +17,8 @@
         pressed.clear();resetPedals();wheel.reset();
     }
     const clock = new THREE.Clock();
-    let elapsed=0, score=0, health=4, lastHit=-5, paused=false, finished=false, previousTime=-1, notice;
+    let honeyCollected=false;
+    let elapsed=0, score=0, health=trailRules.lives, lastHit=-5, paused=false, finished=false, previousTime=-1, notice;
     let roundReady=false;
     function loadFailed(name){
         el('loading').innerHTML='<p>The '+name+' could not load.</p><a class="action" href="project.html">Try again</a>';
@@ -171,10 +172,18 @@
         if(finished)return;
         finished=true;ambience.pause();
         const seconds=Math.ceil(elapsed);
+        const result=new URLSearchParams({reason,score,elapsed:seconds});
         if(reason==='home'){
+            const earned={unhurt:health===trailRules.lives,honey:honeyCollected};
+            for(const {id} of rescueChallenges){
+                result.set(id,earned[id]?'1':'0');
+                if(earned[id]){
+                    try{localStorage.setItem(challengeKey(id),'1');}catch(e){}
+                }
+            }
             try{const best=Number(localStorage.getItem('laki.trail.home.fastest'));if(!best||seconds<best)localStorage.setItem('laki.trail.home.fastest',seconds);}catch(e){}
         }
-        location.href='game_over.html?'+new URLSearchParams({reason,score,elapsed:seconds});
+        location.href='game_over.html?'+result;
     }
     function setPaused(value, focusButton=false){
         if(finished||!roundReady)return;
@@ -232,14 +241,16 @@
             const piece=pickups[i], pos=piece.position;
             pos.y=piece.userData.rest+1.6*Math.sin(elapsed*3+i);
             piece.rotation.y=.55*Math.sin(elapsed*2+i);
-            if(score===goal || Math.hypot(pos.x-fox.position.x,pos.z-fox.position.z)>17)continue;
+            const honey=piece.userData.value===3;
+            if((score===goal && !honey) || Math.hypot(pos.x-fox.position.x,pos.z-fox.position.z)>17)continue;
             pickups.splice(i,1);scene.remove(piece);
+            if(honey)honeyCollected=true;
             const previousScore=score;
             score=Math.min(goal,score+piece.userData.value);
             el('score').textContent=digits.format(score)+' of '+goal+' donuts';
             for(let slot=previousScore;slot<score;slot++)el('dots').children[slot].className='full';
             sound(chime);
-            announce(score===goal?'Basket full!':piece.userData.value===3?'Honey donut · Three for the basket!':score===6?'Basket half full!':'One more donut!',800);
+            announce(honey?'Honey donut collected!':score===goal?'Basket full!':score===6?'Basket half full!':'One more donut!',800);
         }
     }
     const look=new THREE.Vector3(), wolfOffset=new THREE.Vector3();

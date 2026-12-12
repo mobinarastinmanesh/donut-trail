@@ -54,3 +54,12 @@
 
 #objective {font-size:.84rem;font-weight:bold;line-height:1.25;margin-bottom:6px;color:var(--paper)}
 @media(any-pointer:coarse){.toast{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 114px)}}
+
+#rescue-count {margin-inline-start:.5em;color:var(--gold);font-variant-numeric:tabular-nums}
+#rescue-round {margin:0 0 1.5rem}
+#rescue-heading {margin:0 0 .4rem;font-size:1rem}
+.rescue-list {list-style:none;padding:0;margin:0 0 .7rem;max-width:26rem}
+.rescue-list li {border-top:1px solid #e8dfbf55;padding:.6rem 0;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.1rem .75rem;line-height:1.45}
+.rescue-list small {grid-column:1/-1;color:var(--mist);font-size:.84rem}
+.rescue-list span {color:var(--mist);font-size:.8rem}
+.rescue-list .earned span {color:var(--gold);font-weight:bold}

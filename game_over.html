@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Trail results | Donut Trail</title><link rel="stylesheet" href="trail.css">
+  <title>Trail results | Donut Trail</title><link rel="stylesheet" href="trail.css?v=rescue">
 </head>
 <body class="poster">
   <canvas class="woods" aria-hidden="true"></canvas>
   <main><p class="tag">Donut Trail · Round results</p><h1 id="title"></h1><p class="desc" id="detail"></p><p class="result" id="result"></p>
+    <section id="rescue-round" hidden aria-labelledby="rescue-heading">
+      <h2 id="rescue-heading">This rescue</h2><ul class="rescue-list" id="rescue-earned"></ul>
+    </section>
     <a class="action" href="project.html">Play again</a><a class="secondary" href="start.html">Main menu</a></main>
-  <script src="woodland-poster.js"></script><script src="game-rules.js"></script>
+  <script src="woodland-poster.js"></script><script src="game-rules.js?v=rescue"></script>
   <script>
     const params=new URLSearchParams(location.search);
     const endings={
@@ -23,6 +26,11 @@
     const reason=params.get('reason'), ending=Object.hasOwn(endings,reason)?endings[reason]:endings.tree;
     document.getElementById('title').textContent=ending[0];
     document.getElementById('detail').textContent=ending[1];
+    if(reason==='home' && rescueChallenges.every(({id})=>['0','1'].includes(params.get(id)))){
+        const earned=new Set(rescueChallenges.filter(({id})=>params.get(id)==='1').map(({id})=>id));
+        showRescueChallenges(document.getElementById('rescue-earned'),earned,'Try next time');
+        document.getElementById('rescue-round').hidden=false;
+    }
     if(params.has('score')){
       const score=Math.min(trailRules.donuts,Math.max(0,Number(params.get('score'))||0));
       const elapsed=Math.min(trailRules.seconds,Math.max(0,Number(params.get('elapsed'))||0));
