@@ -1,0 +1,303 @@
+(function () {
+    'use strict';
+    const {donuts: goal, seconds: limit} = trailRules;
+    const digits = trailDigits;
+    const el = id => document.getElementById(id);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 1, 22000);
+    const renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const trees = new THREE.Group(), terrain = createForest(scene,trees);
+    const updateAtmosphere=createForestAtmosphere(scene,renderer,terrain.groundWeather);
+    const pressed = new Set(), touch = new Map();
+    const clock = new THREE.Clock();
+    let elapsed=0, score=0, health=4, lastHit=-5, paused=false, finished=false, previousTime=-1, notice;
+    let playerLoaded=false, kitLoaded=false, kitAvailable=false;
+    function enterForest(){
+        if(!playerLoaded||!kitLoaded)return;
+        el('loading').hidden=true;
+        unlockAudio();
+        announce(kitAvailable?'از پل بگذر؛ بچه‌روباه آن‌طرف رود کنار مسیر می‌گردد':'ردّ دونات‌ها را تا آن‌سوی پل دنبال کن',3500);
+    }
+    const kit=createFoxKit(scene,terrain,available=>{
+        kitLoaded=true;kitAvailable=available;enterForest();
+    });
+    const fox = createPlayerFox(function () {
+        playerLoaded=true;enterForest();
+    },function () {
+        el('loading').innerHTML='<p>روباه بارگذاری نشد.</p><a class="action" href="project.html">تلاش دوباره</a>';
+    });
+    fox.position.set(10,terrain.heightAt(10,0),0); fox.scale.setScalar(30); scene.add(fox);
+    const wolf=createForestWolf(scene,terrain);
+    const staminaMeter=el('stamina'), chaseAlert=el('chase');
+    let stamina=4;
+
+    // Low facets, a baked underside and a separate icing cap give the pickups a readable silhouette.
+    const dough = new THREE.TorusBufferGeometry(5.1,2.4,8,18);
+    const ringColors=[0xf3a397,0xf5c775,0xa9d9c6];
+    const pickups=[];
+    function pastry(style) {
+        const geometry=new THREE.Geometry();
+        const base=new THREE.Geometry().fromBufferGeometry(dough);
+        base.faces.forEach(f=>f.color.setHex(0xc68449)); geometry.merge(base);
+        const glaze=base.clone();glaze.faces.forEach(f=>f.color.setHex(ringColors[style]));
+        const cap=new THREE.Matrix4().makeScale(.98,.98,.69); cap.setPosition(new THREE.Vector3(0,0,1.35)); geometry.merge(glaze,cap);
+        const crumb=new THREE.BoxGeometry(1.05,.36,.33), transform=new THREE.Object3D();
+        for(let i=0;i<16;i++){
+            const angle=i*2.39996, radius=5+.7*Math.sin(i*7);
+            crumb.faces.forEach(f=>f.color.setHex(i%2?0xffead1:0x805642));
+            transform.rotation.z=angle*3; transform.position.set(radius*Math.cos(angle),radius*Math.sin(angle),3);
+            transform.updateMatrix(); geometry.merge(crumb,transform.matrix);
+        }
+        return new THREE.BufferGeometry().fromGeometry(geometry);
+    }
+    const styles=ringColors.map((_,i)=>pastry(i));
+    const icing=new THREE.MeshLambertMaterial({vertexColors:THREE.FaceColors});
+    function plantDonut(x,z,i,value=1) {
+        const mesh=new THREE.Mesh(styles[i%styles.length],icing);
+        mesh.userData.value=value;
+        if(value===3){
+            mesh.material=new THREE.MeshLambertMaterial({color:0xffae33,emissive:0x693400,flatShading:true});
+            mesh.scale.setScalar(1.48);
+            const halo=new THREE.Mesh(new THREE.TorusBufferGeometry(9,.3,5,6),
+                new THREE.MeshBasicMaterial({color:0xffdf84}));
+            mesh.add(halo);
+        }
+        mesh.userData.rest=terrain.walkingHeight(x,z)+13;
+        mesh.position.set(x,mesh.userData.rest,z);mesh.rotation.x=-.24;
+        pickups.push(mesh);scene.add(mesh);
+    }
+    plantDonut(10,-70,0);
+    plantDonut(-24,-182,1);
+    [-65,65].forEach((offset,i)=>plantDonut(terrain.bridge.x,terrain.bridge.z+offset,i));
+    // Offsets keep the pickups inside the clearing that the forest reserves for the trail.
+    const farBankRoute=[
+        [-560,-35],[-750,52],[-980,-56],[-1200,43],[-1460,-52],
+        [-1710,49],[-1940,-46,3],[-2170,48],[-2370,-54],[-2550,38],[-2730,-32]
+    ];
+    farBankRoute.forEach(([z,offset,value],i)=>plantDonut(terrain.pathCenter(z)+offset,z,i,value));
+
+    function pineconeGeometry(){
+        const cone=new THREE.Geometry();
+        const core=new THREE.IcosahedronGeometry(1,1);
+        core.faces.forEach(face=>face.color.setHex(0x653a22));
+        cone.merge(core,new THREE.Matrix4().makeScale(9,9,13));
+        const scale=new THREE.IcosahedronGeometry(1,0), pose=new THREE.Object3D();
+        for(let band=0;band<5;band++){
+            const radius=7.8-1.1*Math.abs(band-2);
+            for(let i=0;i<8;i++){
+                const a=(i+band*.5)*Math.PI/4;
+                scale.faces.forEach(face=>face.color.setHex((i+band)%3===0?0xc38b51:0xa16a39));
+                pose.position.set(Math.cos(a)*radius,Math.sin(a)*radius,(band-2)*4.7);
+                pose.rotation.set(0,.35,a,'ZXY');
+                pose.scale.set(4.2,3.8,5.6);pose.updateMatrix();
+                cone.merge(scale,pose.matrix);
+            }
+        }
+        return new THREE.BufferGeometry().fromGeometry(cone);
+    }
+    const coneShape=pineconeGeometry();
+    const rollingCones=[{z:-750,phase:.4,speed:1.55},{z:-1940,phase:2.5,speed:1.95}];
+    for(const cone of rollingCones){
+        cone.mesh=new THREE.Mesh(coneShape,icing);
+        scene.add(cone.mesh);
+    }
+    function moveCones(){
+        for(const cone of rollingCones){
+            const offset=64*Math.sin(elapsed*cone.speed+cone.phase);
+            const x=terrain.pathCenter(cone.z)+offset;
+            cone.mesh.position.set(x,terrain.heightAt(x,cone.z)+10,cone.z);
+            cone.mesh.rotation.z=-offset/10;
+        }
+    }
+    moveCones();
+    const checkpoint={x:terrain.bridge.x,z:terrain.bridge.z+terrain.bridge.halfLength+13};
+    function fallInWater(){
+        health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
+        if(!health){end('lake');return;}
+        fox.position.set(checkpoint.x,terrain.heightAt(checkpoint.x,checkpoint.z),checkpoint.z);
+        fox.rotation.y=0;lastHit=elapsed;
+        kit.returnToBank(fox);
+        pressed.clear();touch.clear();
+        announce('به ساحل برگشتی · یک جان کم شد',1800);
+    }
+    terrain.habitatVisibility = createHabitatVisibility();
+    const updateFish = createForestFish(scene,terrain);
+    const stones=createForestStones(scene,terrain,trees);
+    const updateBirds=createForestBirds(scene,terrain,stones,trees);
+    const updateDeer=createForestDeer(scene,terrain,trees,stones);
+    const ambience=createForestAmbience();
+    const chime=new Audio('music/eat1.mp3'), knock=new Audio('music/1.mp3');
+    chime.volume=.34; knock.volume=.25;
+    let muted=false;
+    try{muted=localStorage.getItem('laki.trail.muted')==='true';}catch(e){}
+    function updateAudio(){
+        chime.muted=knock.muted=muted;
+        if(muted)ambience.pause();
+        el('audio').textContent=muted?'وصل صدا':'قطع صدا';
+        el('audio').setAttribute('aria-pressed',String(muted));
+    }
+    updateAudio();
+    el('audio').onclick=()=>{
+        muted=!muted; updateAudio();
+        try{localStorage.setItem('laki.trail.muted',String(muted));}catch(e){}
+        if(!muted)unlockAudio();
+    };
+    function unlockAudio(){
+        if(!muted&&!paused&&!finished&&!document.hidden)ambience.play();
+    }
+    renderer.domElement.addEventListener('click',unlockAudio);
+    window.addEventListener('pagehide',()=>ambience.pause());
+    function sound(clip){clip.currentTime=0;clip.play().catch(()=>{});}
+    function announce(text,duration){
+        clearTimeout(notice);el('feedback').textContent=text;el('feedback').hidden=false;
+        notice=setTimeout(()=>{el('feedback').hidden=true;},duration);
+    }
+    for(let i=0;i<goal;i++)el('dots').appendChild(document.createElement('i'));
+    function end(reason){
+        if(finished)return;
+        finished=true;ambience.pause();
+        const seconds=Math.ceil(elapsed);
+        if(reason==='win'){
+            try{const best=Number(localStorage.getItem('laki.trail.pinecones.fastest'));if(!best||seconds<best)localStorage.setItem('laki.trail.pinecones.fastest',seconds);}catch(e){}
+        }
+        location.href='game_over.html?'+new URLSearchParams({reason,score,elapsed:seconds});
+    }
+    function setPaused(value){
+        if(finished||!fox.userData.ready||!kitLoaded)return;
+        paused=value;pressed.clear();touch.clear();clock.getDelta();
+        el('break').hidden=!value;el('pause').hidden=value;
+        if(value){ambience.pause();el('resume').focus();}else{unlockAudio();el('pause').focus();}
+    }
+    el('pause').onclick=()=>setPaused(true);el('resume').onclick=()=>setPaused(false);
+    const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+    window.addEventListener('keydown',e=>{
+        if(e.key==='Escape'&&!e.repeat)setPaused(!paused);
+        if(e.key==='Shift'&&!paused)pressed.add('Shift');
+        if(arrows.includes(e.key)){e.preventDefault();if(!paused){pressed.add(e.key);unlockAudio();}}
+    });
+    window.addEventListener('keyup',e=>pressed.delete(e.key));
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){ambience.pause();setPaused(true);}});
+    window.addEventListener('blur',()=>{pressed.clear();touch.clear();});
+    document.querySelectorAll('[data-key]').forEach(button=>{
+        button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);touch.set(e.pointerId,button.dataset.key);unlockAudio();};
+        button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touch.delete(e.pointerId);
+    });
+    function held(key){return pressed.has(key)||Array.from(touch.values()).includes(key);}
+    function checkObstacles(){
+        if(elapsed-lastHit<1.6)return;
+        for(const cone of rollingCones){
+            if(fox.position.distanceToSquared(cone.mesh.position)>24*24)continue;
+            lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
+            if(!health)end('pinecone');else announce('برخورد با میوهٔ کاج · یک جان کم شد',1200);
+            return;
+        }
+        for(const tree of trees.children){
+            if(Math.hypot(tree.position.x-fox.position.x,tree.position.z-fox.position.z)>11+9*tree.scale.x)continue;
+            lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
+            if(!health)end('tree');else announce('برخورد با درخت · یک جان کم شد',1200);
+            break;
+        }
+    }
+    function checkPickups(){
+        for(let i=pickups.length-1;i>=0;i--){
+            const piece=pickups[i], pos=piece.position;
+            pos.y=piece.userData.rest+1.6*Math.sin(elapsed*3+i);
+            piece.rotation.y=.55*Math.sin(elapsed*2+i);
+            if(Math.hypot(pos.x-fox.position.x,pos.z-fox.position.z)>17)continue;
+            pickups.splice(i,1);scene.remove(piece);
+            const previousScore=score;
+            score=Math.min(goal,score+piece.userData.value);
+            el('score').textContent=digits.format(score)+' از ۱۲ دونات';
+            for(let slot=previousScore;slot<score;slot++)el('dots').children[slot].className='full';
+            sound(chime);
+            announce(piece.userData.value===3?'دونات عسلی · سه خانه برای لاکی!':score===6?'نصف سبد پُر شد!':'یک دونات برای لاکی!',800);
+            if(score===goal){end('win');return;}
+        }
+    }
+    const look=new THREE.Vector3(), wolfOffset=new THREE.Vector3();
+    const back=new THREE.Vector3(), right=new THREE.Vector3(), viewUp=new THREE.Vector3();
+    const verticalSlope=Math.tan(THREE.Math.degToRad(camera.fov*.5));
+    let cameraDistance=163, chaseBlend=0;
+    function framePlayers(dt){
+        const ease=1-Math.exp(-5*dt);
+        chaseBlend+=((wolf.chasing?1:0)-chaseBlend)*ease;
+        const yaw=fox.rotation.y+.65*chaseBlend;
+        back.set(Math.sin(yaw),.36+.14*chaseBlend,Math.cos(yaw)).normalize();
+        right.crossVectors(camera.up,back).normalize();
+        viewUp.crossVectors(back,right);
+        wolfOffset.subVectors(wolf.model.position,fox.position);
+        const midpoint=.5*chaseBlend;
+        look.copy(fox.position).addScaledVector(wolfOffset,midpoint);
+        look.y+=18;
+        let distance=163+25*chaseBlend;
+        if(wolf.chasing){
+            // Fit both animals, including their head and tail, in the perspective frustum.
+            const depth=wolfOffset.dot(back);
+            const horizontal=Math.abs(wolfOffset.dot(right));
+            const vertical=Math.abs(wolfOffset.dot(viewUp));
+            for(const fraction of [-midpoint,1-midpoint]){
+                const width=(horizontal*Math.abs(fraction)+36)/(verticalSlope*camera.aspect*.86);
+                const height=(vertical*Math.abs(fraction)+35)/(verticalSlope*.79);
+                distance=Math.max(distance,depth*fraction+Math.max(width,height)+30);
+            }
+        }
+        cameraDistance=Math.max(distance,cameraDistance+(distance-cameraDistance)*ease);
+        camera.position.copy(look).addScaledVector(back,cameraDistance);
+        camera.lookAt(look);
+    }
+    function frame(){
+        requestAnimationFrame(frame);
+        const actual=clock.getDelta(), dt=Math.min(.1,actual);
+        if(fox.userData.ready&&kitLoaded&&!paused&&!finished){
+            elapsed=Math.min(limit,elapsed+actual);
+            const left=Math.ceil(limit-elapsed);
+            if(left!==previousTime){el('time').textContent=digits.format(left)+' ث';el('time').classList.toggle('urgent',left<=10);previousTime=left;}
+            if(left===0){end('time');return;}
+            const touchSprint=held('SprintForward');
+            const run=Number(held('ArrowUp')||touchSprint)-Number(held('ArrowDown'));
+            const wantsSprint=run>0&&(held('Shift')||touchSprint);
+            const boost=wantsSprint?Math.min(stamina,dt):0;
+            stamina=wantsSprint?Math.max(0,stamina-boost):Math.min(4,stamina+dt*.75);
+            staminaMeter.value=stamina;
+            fox.rotation.y+=(Number(held('ArrowLeft'))-Number(held('ArrowRight')))*dt*Math.PI/2;
+            const prevX=fox.position.x,prevZ=fox.position.z;
+            fox.translateZ(-run*dt*100-boost*80);
+            if((terrain.houseReady&&terrain.nearHouse(fox.position.x,fox.position.z,-20)) ||
+                (stones.ready&&stones.blocks(fox.position.x,fox.position.z,6))){fox.position.x=prevX;fox.position.z=prevZ;}
+            fox.position.x=THREE.Math.clamp(fox.position.x,-3450,3450);
+            fox.position.z=THREE.Math.clamp(fox.position.z,-3450,3450);
+            fox.position.y=terrain.walkingHeight(fox.position.x,fox.position.z);
+            animatePlayerFox(fox,dt,!!run,run<0,boost>0);
+            if(terrain.isInWater(fox.position.x,fox.position.z)){fallInWater();return;}
+            const wolfEvent=wolf.update(dt,fox.position);
+            const kitEvent=kit.update(dt,fox,wolf.model.position);
+            if(wolfEvent){
+                chaseAlert.hidden=wolfEvent!=='spotted';
+                if(wolfEvent==='escaped')announce('از گرگ فاصله گرفتی!',1500);
+                if(wolfEvent==='caught'&&elapsed-lastHit>=1.6){
+                    lastHit=elapsed;health--;el('health').textContent='♥ '+digits.format(health);sound(knock);
+                    if(!health){end('wolf');return;}
+                    announce('گرگ بهت رسید · یک جان کم شد',1500);
+                }
+            }
+            moveCones();checkObstacles();if(!finished)checkPickups();
+            if(!finished && wolfEvent!=='caught'){
+                if(kitEvent==='frightened')announce('بچه‌روباه ترسید و به مادرش پناه آورد!',1700);
+                else if(kitEvent==='found')announce('بچه‌روباه مادرش را پیدا کرد!',2000);
+            }
+            updateFish(dt);
+            updateBirds(dt);
+            updateDeer(dt);
+        }
+        framePlayers(paused?0:dt);
+        terrain.habitatVisibility.update(dt,camera.position);
+        updateAtmosphere(elapsed,fox.position,camera);
+        ambience.update(terrain.groundWeather.value.x,terrain.groundWeather.value.y);
+        renderer.render(scene,camera);
+    }
+    window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+    frame();
+})();

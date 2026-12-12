@@ -1,0 +1,147 @@
+function createFoxKit(scene, terrain, onLoad) {
+    const cub = new THREE.Group();
+    cub.name = 'fox-kit';
+    const farBank = terrain.bridge.z - terrain.bridge.halfLength;
+    const meadowX = terrain.bridge.x + 14, meadowZ = farBank - 124;
+    cub.position.set(meadowX, terrain.walkingHeight(meadowX, meadowZ), meadowZ);
+    scene.add(cub);
+    const actions = {};
+    let mixer, currentAction, following = false, frightened = false, fearPose = 0, tremble = 0;
+    new THREE.GLTFLoader().load('model/fox-kit/cub.glb', asset => {
+        asset.scene.traverse(mesh => {
+            if (!mesh.isMesh) return;
+            mesh.castShadow = true;
+            mesh.material.map.encoding = THREE.LinearEncoding;
+            mesh.material.map.needsUpdate = true;
+        });
+        cub.add(asset.scene);
+        mixer = new THREE.AnimationMixer(asset.scene);
+        for (const clip of asset.animations) actions[clip.name] = mixer.clipAction(clip);
+        onLoad(true);
+    }, undefined, error => {
+        console.error('Could not load the fox kit:', error);
+        onLoad(false);
+    });
+
+    const destination = new THREE.Vector2(meadowX - 8, meadowZ + 15);
+    const trail = [];
+    const spacing = 38;
+    let wait = 0, remaining = 0;
+
+    function turn(dx, dz, dt) {
+        const angle = Math.atan2(dx, dz) - cub.rotation.y;
+        cub.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-12 * dt));
+    }
+    function wander(dt) {
+        if (wait > 0) {
+            wait -= dt;
+            return 0;
+        }
+        const dx = destination.x - cub.position.x, dz = destination.y - cub.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance < 1) {
+            destination.set(meadowX - 17 + 34 * Math.random(), meadowZ - 18 + 35 * Math.random());
+            wait = .6 + Math.random() * 1.3;
+            return 0;
+        }
+        const step = Math.min(distance, 20 * dt);
+        cub.position.x += dx / distance * step;
+        cub.position.z += dz / distance * step;
+        turn(dx, dz, dt);
+        return step;
+    }
+    function canSee(mother) {
+        const dx = mother.position.x - cub.position.x, dz = mother.position.z - cub.position.z;
+        const distance = Math.hypot(dx, dz);
+        return distance < 28 || (distance < 86 &&
+            dx * Math.sin(cub.rotation.y) + dz * Math.cos(cub.rotation.y) > .12 * distance);
+    }
+    function append(x, z) {
+        const last = trail[trail.length - 1];
+        const fromX = last ? last.x : cub.position.x;
+        const fromZ = last ? last.y : cub.position.z;
+        const distance = Math.hypot(x - fromX, z - fromZ);
+        if (distance < 1) return;
+        trail.push(new THREE.Vector2(x, z));
+        remaining += distance;
+    }
+    function behind(mother) {
+        return new THREE.Vector2(mother.position.x + spacing * Math.sin(mother.rotation.y),
+            mother.position.z + spacing * Math.cos(mother.rotation.y));
+    }
+    function follow(mother, dt) {
+        // Keep a distance along the route, including turns, instead of cutting across the river.
+        append(mother.position.x, mother.position.z);
+        const excess = Math.max(0, remaining - (frightened ? 22 : spacing));
+        const speed = frightened ? 260 : Math.min(230, 64 + 3 * excess);
+        const distance = Math.min(excess, dt * speed);
+        let budget = distance;
+        const startX = cub.position.x, startZ = cub.position.z;
+        while (budget > .0001 && trail.length) {
+            const point = trail[0], dx = point.x - cub.position.x, dz = point.y - cub.position.z;
+            const segment = Math.hypot(dx, dz);
+            if (segment <= budget) {
+                cub.position.x = point.x;
+                cub.position.z = point.y;
+                trail.shift();
+                budget -= segment;
+            } else {
+                cub.position.x += dx * budget / segment;
+                cub.position.z += dz * budget / segment;
+                budget = 0;
+            }
+        }
+        remaining -= distance - budget;
+        if (distance > .01) turn(cub.position.x - startX, cub.position.z - startZ, dt);
+        return distance;
+    }
+    function update(dt, mother, wolfPosition) {
+        if (!mixer || dt <= 0) return;
+        const wasFrightened = frightened;
+        const wolfDistance = Math.hypot(wolfPosition.x - cub.position.x, wolfPosition.z - cub.position.z);
+        frightened = wolfDistance < (wasFrightened ? 245 : 170);
+        const motherInMeadow = mother.position.z < farBank &&
+            Math.hypot(mother.position.x - cub.position.x, mother.position.z - cub.position.z) < 225;
+        const found = !following && (canSee(mother) || (frightened && motherInMeadow));
+        if (found) {
+            following = true;
+            const point = behind(mother);
+            if (!frightened && !terrain.isInWater(point.x, point.y) && !terrain.nearHouse(point.x, point.y, 0)) append(point.x, point.y);
+        }
+        let step = 0;
+        if (following) step = follow(mother, dt);
+        else if (!frightened) step = wander(dt);
+        const speed = step / dt;
+        cub.position.y = terrain.walkingHeight(cub.position.x, cub.position.z);
+        const name = speed < 1 ? 'Idle' : !frightened && speed < 52 ? 'Walk' : 'Run';
+        const action = actions[name];
+        if (action !== currentAction) {
+            action.reset().play();
+            if (currentAction) currentAction.crossFadeTo(action, .13, false);
+            currentAction = action;
+        }
+        action.setEffectiveTimeScale(name === 'Idle' ? 1 :
+            THREE.Math.clamp(speed / (name === 'Walk' ? 23 : 88), .72, 1.9));
+        mixer.update(dt);
+        fearPose += ((frightened ? 1 : 0) - fearPose) * (1 - Math.exp(-10 * dt));
+        tremble += dt * 30;
+        cub.scale.y = 1 - .10 * fearPose;
+        cub.rotation.z = Math.sin(tremble) * .023 * fearPose;
+        if (frightened && following && (!wasFrightened || found)) return 'frightened';
+        if (found) return 'found';
+    }
+    function returnToBank(mother) {
+        if (!following) return;
+        frightened = false;
+        fearPose = 0;
+        cub.scale.y = 1;
+        cub.rotation.z = 0;
+        trail.length = 0;
+        remaining = 0;
+        const point = behind(mother);
+        cub.position.set(point.x, terrain.walkingHeight(point.x, point.y), point.y);
+        cub.rotation.y = mother.rotation.y + Math.PI;
+        append(mother.position.x, mother.position.z);
+    }
+    return {update, returnToBank};
+}

@@ -1,0 +1,63 @@
+.home {
+    background: #0c302b;
+    color: #fff3d4;
+}
+.home main {
+    isolation: isolate;
+    position: relative;
+    min-height: 100svh;
+    display: grid;
+    align-content: center;
+    padding: clamp(36px, 7vw, 110px);
+}
+.home-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(270deg, #082923d9, #08292399 30%, transparent 62%),
+                url("texture/forest-home.jpg") left center / cover no-repeat;
+}
+.trailhead { width: min(100%, 28rem); }
+.home-series { color: #f0bf79; margin: 0; font-weight: bold; }
+.home h1 {
+    font-family: "Geeza Pro", Tahoma, sans-serif;
+    font-size: clamp(4.5rem, 8.5vw, 9.5rem);
+    line-height: 1.4;
+    margin: 0;
+}
+.home-story { line-height: 1.95; font-size: 1.08rem; margin: .2rem 0 1.2rem; }
+.mission { display: flex; align-items: baseline; gap: .45rem; color: #f3dec0; }
+.mission strong { font-size: 1.55rem; color: #fff4d8; }
+.mission span { color: #be9d71; margin-inline: .5rem; }
+.home-play {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3rem;
+    background: #ffcd7c;
+    color: #20352d;
+    font-weight: bold;
+    font-size: 1.12rem;
+    text-decoration: none;
+    padding: .8rem 1.35rem;
+    border-radius: .4rem;
+    margin: .35rem 0 1.75rem;
+}
+.home-play:hover { background: #ffdf9f; }
+.home-play span { font-size: 1.45rem; }
+.home-info { border-top: 1px solid #e8dfbf66; line-height: 1.85; font-size: .88rem; }
+.home-info summary { width: fit-content; padding: .47rem 0; cursor: pointer; }
+.home-info p { margin: 0 0 .65rem; }
+.home-info kbd { direction: ltr; display: inline-block; font: bold .92em monospace; }
+@media (max-width: 720px) {
+    .home main { padding: 0 0 1.5rem; align-content: start; }
+    .home-art {
+        position: relative;
+        height: clamp(205px, 40svh, 370px);
+        background-image: linear-gradient(0deg, #0c302b, transparent 26%), url("texture/forest-home.jpg");
+        background-position: left 60%;
+    }
+    .trailhead { padding: 0 1.5rem; margin: -.5rem auto 0; }
+    .home h1 { font-size: 4.25rem; line-height: 1.22; }
+    .home-story { margin: .6rem 0; }
+}
