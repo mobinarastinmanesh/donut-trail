@@ -45,10 +45,12 @@ function createCubClues(scene,terrain,stones,kit){
     }
     const ink=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,
         depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    const approachInk=ink.clone();
     const mud=new THREE.Color(0x39271f), frost=new THREE.Color(0x677e91);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let flowers=null,planned=false,nearby=false;
     function plant(patch,index){
+        if(patch.approach)return;
         const {geometry,material,height}=flowers;
         for(let i=0;i<3;i++){
             const stem=new THREE.Mesh(geometry,material);
@@ -63,18 +65,16 @@ function createCubClues(scene,terrain,stones,kit){
         flowers={geometry,material,height};
         patches.forEach(plant);
     }
-    function build(){
-        planned=true;
-        const path=cubSearchPath(terrain,stones,den);
+    function build(path,approach){
         let patch;
         for(let i=0;i<path.length-1;i++){
             const a=path[i],b=path[i+1],length=Math.hypot(b.x-a.x,b.z-a.z);
             const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length;
             if(i%3===0){
                 const stems=new THREE.Group(), prints=new THREE.Geometry(), group=new THREE.Group();
-                const mesh=new THREE.Mesh(prints,ink);
+                const mesh=new THREE.Mesh(prints,approach?approachInk:ink);
                 mesh.renderOrder=1;group.add(stems,mesh);trail.add(group);
-                patch={x:a.x,z:a.z,dx,dz,group,stems,prints,imprints:mesh};
+                patch={x:a.x,z:a.z,dx,dz,group,stems,prints,imprints:mesh,approach};
                 patches.push(patch);
                 if(flowers)plant(patch,patches.length-1);
             }
@@ -84,7 +84,7 @@ function createCubClues(scene,terrain,stones,kit){
                 const g=patch.prints,k=g.vertices.length;
                 for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
                     const px=x-dz*(u-.5)*8+dx*(v-.5)*10,pz=z+dx*(u-.5)*8+dz*(v-.5)*10;
-                    g.vertices.push(new THREE.Vector3(px,terrain.heightAt(px,pz)+.23,pz));
+                    g.vertices.push(new THREE.Vector3(px,terrain.walkingHeight(px,pz)+.38,pz));
                 }
                 g.faces.push(new THREE.Face3(k,k+1,k+2),new THREE.Face3(k,k+2,k+3));
                 g.faceVertexUvs[0].push([new THREE.Vector2(0,0),new THREE.Vector2(1,0),new THREE.Vector2(1,1)],
@@ -92,16 +92,32 @@ function createCubClues(scene,terrain,stones,kit){
             }
         }
     }
+    // The first prints are ready before the clock starts, independently of the den route and flower assets.
+    const entry=[];
+    const nearBank=terrain.bridge.z+terrain.bridge.halfLength;
+    const endZ=farBank-32;
+    const segments=Math.ceil((-20-endZ)/18);
+    for(let i=0;i<=segments;i++){
+        const z=-20+(endZ+20)*i/segments;
+        const blend=THREE.Math.clamp((z-nearBank)/65,0,1);
+        entry.push({x:terrain.bridge.x*(1-blend)+terrain.pathCenter(z)*blend,z});
+    }
+    build(entry,true);
     function update(time,player){
-        trail.visible=!kit.following && player.z<farBank;
+        trail.visible=!kit.following;
         if(!trail.visible)return;
-        if(!planned)build();
+        if(!planned && player.z<terrain.bridge.z+40){
+            build(cubSearchPath(terrain,stones,den),false);
+            planned=true;
+        }
         const weather=terrain.groundWeather.value, tracks=flowers?Math.max(weather.x,weather.y):1;
         ink.opacity=.88*tracks;ink.color.copy(mud).lerp(frost,weather.y);
+        approachInk.color.copy(mud).lerp(frost,weather.y);approachInk.opacity=.88;
         nearby=false;
         patches.forEach((p,i)=>{
             p.group.visible=Math.hypot(player.x-p.x,player.z-p.z)<180;
             if(!p.group.visible)return;
+            if(p.approach)return;
             nearby=true;
             p.imprints.visible=ink.opacity>.025;
             p.stems.children.forEach((stem,j)=>{
