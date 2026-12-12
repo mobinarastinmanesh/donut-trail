@@ -298,7 +298,7 @@
             if(terrain.isInWater(fox.position.x,fox.position.z)){fallInWater();return;}
             const wolfEvent=wolf.update(dt,fox.position);
             const wasFollowing=kit.following;
-            const kitEvent=kit.update(dt,fox,wolf.model.position);
+            const kitEvent=kit.update(dt,fox,wolf.model.position,wolf.alerting || wolf.chasing);
             if(wolfEvent){
                 chaseAlert.hidden=wolfEvent!=='spotted';
                 if(wolfEvent==='escaped')announce('You lost the wolf!',1500);
@@ -333,7 +333,12 @@
                 }
             }
             updateFish(dt);
-            updateBirds(dt);
+            const warningSource=wolfEvent==='warning'?wolf.model.position:null;
+            if(warningSource){
+                wolfOffset.subVectors(warningSource,camera.position).normalize();
+                ambience.alarmCall(THREE.Math.clamp(wolfOffset.dot(right),-1,1));
+            }
+            updateBirds(dt,warningSource);
             updateDeer(dt,fox);
         }
         framePlayers(paused?0:dt);

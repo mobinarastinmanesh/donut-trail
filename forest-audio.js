@@ -53,5 +53,23 @@ function createForestAmbience() {
         }
     }
 
-    return {play,pause,update};
+    function alarmCall(pan){
+        if(!enabled || !context || context.state!=='running')return;
+        const stereo=context.createStereoPanner ? context.createStereoPanner() : null;
+        if(stereo){stereo.pan.value=pan;stereo.connect(output);}
+        for(let i=0;i<3;i++){
+            const start=context.currentTime+i*.14, end=start+.11;
+            const voice=context.createOscillator(), envelope=context.createGain();
+            voice.frequency.setValueAtTime(1750+i*110,start);
+            voice.frequency.exponentialRampToValueAtTime(2850,end-.035);
+            voice.frequency.exponentialRampToValueAtTime(2100,end);
+            envelope.gain.setValueAtTime(.0001,start);
+            envelope.gain.exponentialRampToValueAtTime(.045,start+.02);
+            envelope.gain.exponentialRampToValueAtTime(.0001,end);
+            voice.connect(envelope);envelope.connect(stereo || output);
+            voice.onended=()=>{voice.disconnect();envelope.disconnect();if(i===2 && stereo)stereo.disconnect();};
+            voice.start(start);voice.stop(end);
+        }
+    }
+    return {play,pause,update,alarmCall};
 }

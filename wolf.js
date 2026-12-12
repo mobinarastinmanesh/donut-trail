@@ -28,7 +28,7 @@ function createForestWolf(scene, terrain) {
     scene.add(wolf);
     let state = 'patrol', patrolSide = 1, armed = true;
 
-    let timeInCover=0;
+    let timeInCover=0, warned=false, warningAge=0, nextCallIn=0;
     function update(dt, player) {
         if (!animate) return;
         const pos = wolf.position;
@@ -39,6 +39,16 @@ function createForestWolf(scene, terrain) {
         timeInCover=state==='chase' && sheltered && gap>40 ? timeInCover+dt : 0;
         if (gap > 145) armed = true;
         let event;
+        nextCallIn=Math.max(0,nextCallIn-dt);
+        if(state==='patrol'){
+            if(gap>360){warned=false;warningAge=0;}
+            if(warned)warningAge+=dt;
+            else if(armed && gap<285 && nextCallIn===0){
+                warned=true;
+                nextCallIn=4;
+                event='warning';
+            }
+        }
         if (state === 'chase') {
             if (timeInCover >= 1.2 || gap > 335 || Math.hypot(player.x-denX, player.z-denZ) > 1050) {
                 state = 'return';
@@ -48,7 +58,7 @@ function createForestWolf(scene, terrain) {
                 armed = false;
                 event = 'caught';
             }
-        } else if (state === 'patrol' && armed && !sheltered && inside && gap < 140) {
+        } else if (state === 'patrol' && armed && warningAge>=1.15 && !sheltered && inside && gap < 140) {
             state = 'chase';
             event = 'spotted';
         }
@@ -73,13 +83,13 @@ function createForestWolf(scene, terrain) {
             wolf.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle))*Math.min(1,dt*10);
         }
         if (distance <= step) {
-            if (state === 'return') state = 'patrol';
+            if (state === 'return') {state='patrol';warned=false;warningAge=0;}
             else if (state === 'patrol') patrolSide *= -1;
         }
         animate(step,state);
         return event;
     }
-    return {model:wolf, update, get chasing(){return state === 'chase';}};
+    return {model:wolf, update, get alerting(){return state==='patrol' && warned && warningAge<4;}, get chasing(){return state === 'chase';}};
 }
 
 function createFallbackWolf(wolf) {

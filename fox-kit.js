@@ -24,11 +24,23 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
     cub.position.set(meadowX, terrain.walkingHeight(meadowX, meadowZ), meadowZ);
     scene.add(cub);
     const actions = {};
+    const earTilt = {value:new THREE.Vector3()};
+    const listeningPose = new THREE.Vector3();
     let mixer, currentAction, following = false, frightened = false, fearPose = 0, tremble = 0;
     new THREE.GLTFLoader().load('model/fox-kit/cub.glb', asset => {
         asset.scene.traverse(mesh => {
             if (!mesh.isMesh) return;
             mesh.castShadow = true;
+            // The cub uses whole-body morph clips. Layer the ear pose above those clips.
+            mesh.material.onBeforeCompile = shader => {
+                shader.uniforms.earTilt=earTilt;
+                shader.vertexShader='uniform vec3 earTilt;\n'+shader.vertexShader.replace(
+                    '#include <morphtarget_vertex>',
+                    '#include <morphtarget_vertex>\n' +
+                    'float earTip=smoothstep(13.45,16.3,position.y)*smoothstep(1.0,2.1,abs(position.x));\n' +
+                    'transformed+=earTilt*earTip;'
+                );
+            };
             mesh.material.map.encoding = THREE.LinearEncoding;
             mesh.material.map.needsUpdate = true;
         });
@@ -115,7 +127,7 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
         if (distance > .01) turn(cub.position.x - startX, cub.position.z - startZ, dt);
         return distance;
     }
-    function update(dt, mother, wolfPosition) {
+    function update(dt, mother, wolfPosition, wolfAlert) {
         if (!mixer || dt <= 0) return;
         const wasFrightened = frightened;
         const wolfDistance = Math.hypot(wolfPosition.x - cub.position.x, wolfPosition.z - cub.position.z);
@@ -146,6 +158,12 @@ function createFoxKit(scene, terrain, hideouts, onLoad) {
         action.setEffectiveTimeScale(name === 'Idle' ? 1 :
             THREE.Math.clamp(speed / (name === 'Walk' ? 23 : 88), .72, 1.9));
         mixer.update(dt);
+        listeningPose.set(0,0,0);
+        if(following && wolfAlert && wolfDistance<335){
+            const bearing=Math.atan2(wolfPosition.x-cub.position.x,wolfPosition.z-cub.position.z)-cub.rotation.y;
+            listeningPose.set(1.9*Math.sin(bearing),1.35,1.9*Math.cos(bearing));
+        }
+        earTilt.value.lerp(listeningPose,1-Math.exp(-9*dt));
         fearPose += ((frightened ? 1 : 0) - fearPose) * (1 - Math.exp(-10 * dt));
         tremble += dt * 30;
         cub.scale.y = 1 - .10 * fearPose;
