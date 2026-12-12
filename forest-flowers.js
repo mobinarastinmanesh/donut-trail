@@ -1,5 +1,5 @@
 // The pack contains many small variants. Only nearby patches participate in rendering.
-function plantForestFlowers(scene,terrain,trees,stones) {
+function plantForestFlowers(scene,terrain,trees,stones,clues) {
     const families=['flower_daisy','flower_lavender','flower_tulip','shrub_azalea'];
     const material=new THREE.MeshLambertMaterial({vertexColors:THREE.VertexColors});
     const goldenAngle=2.39996323;
@@ -57,6 +57,7 @@ function plantForestFlowers(scene,terrain,trees,stones) {
         const [records,buffer]=await Promise.all([read(path+'.json','json'),read(path+'.deflate','binary')]);
         const bush=family==='shrub_azalea';
         const geometries=records.map(([,offset,count,indexCount])=>unpack(buffer,offset,count,indexCount));
+        if(family==='flower_daisy')clues.setFlowers(geometries[0],material,records[0][4]);
         if(bush){
             // Flowering thickets mark the winding lane, with open gaps to enter and leave it.
             for(let step=2;step<=18;step++){

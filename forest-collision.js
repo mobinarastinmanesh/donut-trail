@@ -62,8 +62,10 @@ function createForestCollision() {
         return {tree,cone,moved:Math.hypot(pos.x-startX,pos.z-startZ)>.001};
     }
     function clearGround(x,z,margin){
-        return solids.every(s=>Math.hypot(Math.max(0,Math.abs(x-s.x)-s.halfX),
-            Math.max(0,Math.abs(z-s.z)-s.halfZ))>s.radius+margin);
+        return solids.every(s=>{
+            const dx=Math.abs(x-s.x)-s.halfX, dz=Math.abs(z-s.z)-s.halfZ, reach=s.radius+margin;
+            return dx>reach || dz>reach || Math.hypot(Math.max(0,dx),Math.max(0,dz))>reach;
+        });
     }
     return {circle,box,move,overlapsFox,clearGround};
 }

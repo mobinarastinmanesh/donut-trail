@@ -135,7 +135,8 @@
         announce('Back on the bank · One life lost',1800);
     }
     const updateFish = createForestFish(scene,terrain);
-    plantForestFlowers(scene,terrain,trees,stones);
+    const clues=createCubClues(scene,terrain,stones,kit);
+    plantForestFlowers(scene,terrain,trees,stones,clues);
     const updateBirds=createForestBirds(scene,terrain,stones,trees);
     const updateDeer=createForestDeer(scene,terrain,trees,stones);
     const ambience=createForestAmbience();
@@ -317,10 +318,6 @@
                 if(!wasFollowing && kit.following)announce('Together again! Head back across the bridge.',2600);
                 else if(kitEvent==='frightened')announce('Your cub ran to your side!',1700);
             }
-            if(!kit.following && fox.position.z<terrain.bridge.z-terrain.bridge.halfLength){
-                const hint=kit.position.x<terrain.pathCenter(kit.position.z)?'Search left of the trail':'Search right of the trail';
-                if(el('objective').textContent!==hint)el('objective').textContent=hint;
-            }
             if(!finished && kit.following){
                 const atHome=terrain.atCottage(fox.position);
                 if(atHome && terrain.atCottage(kit.position)){end('home');return;}
@@ -344,6 +341,13 @@
         framePlayers(paused?0:dt);
         terrain.habitatVisibility.update(dt,camera.position);
         updateAtmosphere(elapsed,fox.position,camera);
+        if(roundReady && !finished){
+            clues.update(elapsed,fox.position);
+            if(!kit.following){
+                const hint=fox.position.z<terrain.bridge.z-terrain.bridge.halfLength?clues.hint():'Find your cub across the bridge';
+                if(el('objective').textContent!==hint)el('objective').textContent=hint;
+            }
+        }
         ambience.update(terrain.groundWeather.value.x,terrain.groundWeather.value.y);
         renderer.render(scene,camera);
     }
