@@ -31,11 +31,17 @@ function createForestTerrain() {
         const roll=.5+.5*Math.cos((z-.27*x)/115+1.1*Math.sin(x/210));
         const hummock=Math.sin(x/67+z/95)*Math.cos(z/72);
         land+=shore*yard*landing*(26*ridge*roll + 8*Math.sin((x-z)/310) + 3*hummock);
+        // Level the opening trail across both paws and blend back into the surrounding hills.
+        const nearEnd = bridge.z + bridge.halfLength;
+        const outside = Math.max(0, Math.abs(x) - 70, z - 65, nearEnd - step - z);
+        const clearing = (1 - smoothstep(0, 85, outside)) * smoothstep(68, 87, z - riverCenter(x));
+        const levelGround = clearing * smoothstep(1.15, 1.24, lakeRatio(x, z));
         var bank = smoothstep(.78, 1.25, lakeRatio(x, z));
         var lakeLand = (lake.waterY - 18) * (1 - bank) + land * bank;
         var riverBank = smoothstep(25, 68, Math.abs(z - riverCenter(x)));
         var riverLand = (lake.waterY - 16) * (1 - riverBank) + land * riverBank;
-        return Math.min(lakeLand, riverLand);
+        const surface = Math.min(lakeLand, riverLand);
+        return surface + (base - 3 - surface) * levelGround;
     }
 
     for (var row = 0; row <= segments; row++) {
